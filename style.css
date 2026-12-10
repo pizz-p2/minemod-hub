@@ -16,7 +16,7 @@
   --red-hi: #e0654f;
   --amber: #e8b93a;
   --xp: #7ee95a;
-  --tab-h: 58px;
+  --tab-h: 62px;
 }
 
 * { box-sizing: border-box; border-radius: 0 !important; }
@@ -55,39 +55,142 @@ h1, h2, h3, .section-title, .summary-count, .cal-title {
 .layout { max-width: 1120px; margin: 0 auto; }
 main { padding: 14px; }
 
-.tabs {
-  position: fixed; left: 0; right: 0; bottom: 0; height: var(--tab-h);
-  background: var(--panel-dark);
-  border-top: 2px solid var(--border-mid);
-  display: flex; z-index: 40;
-}
-.tab-pill {
-  position: absolute; top: 5px; bottom: 5px; left: 0; width: 33.333%;
-  background: #3a3a3a;
-  border: 2px solid; border-color: var(--border-dark) var(--border-light) var(--border-light) var(--border-dark);
-  transition: transform 0.22s ease;
+/* スマホ: 下部タブバー (高さ62px固定) + 更新オーブ。
+   MOD一覧では左寄せ+右に更新ボタン、それ以外ではバーごと中央へスライド */
+.tabbar-shell {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+  height: calc(62px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   pointer-events: none;
 }
+.tabs {
+  position: relative; height: 62px; width: 240px;
+  background: var(--panel-dark);
+  border: 2px solid var(--border-mid); border-bottom: none;
+  display: flex;
+  pointer-events: auto;
+  touch-action: none; /* タブバー上のドラッグはスクロールにしない (コンテンツ側は通常スクロール) */
+  transform: translate3d(calc(50vw - 120px), 0, 0);
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.tabbar-shell[data-tab="list"] .tabs { transform: translate3d(8px, 0, 0); }
+.update-orb {
+  position: absolute; right: 10px; bottom: calc(5px + env(safe-area-inset-bottom, 0px));
+  width: 52px; height: 52px; border-radius: 50% !important;
+  background: var(--green); color: #fff; cursor: pointer;
+  border: 2px solid; border-color: var(--green-hi) var(--green-dark) var(--green-dark) var(--green-hi);
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; transform: translate3d(14px, 0, 0) scale(0.85);
+  transition: opacity 0.28s ease, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.update-orb .ic { width: 24px; height: 24px; }
+.tabbar-shell[data-tab="list"] .update-orb { opacity: 1; transform: translate3d(0, 0, 0) scale(1); pointer-events: auto; }
+.update-orb.checking .ic { animation: orbSpin 0.9s steps(8) infinite; }
+@keyframes orbSpin { to { transform: rotate(360deg); } }
+
+/* スライドする石ピル。拡大は内側の石だけに掛け、移動量と分離して端からはみ出さない */
+.tab-pill {
+  position: absolute; left: 5px; top: 8px; width: 70px; height: 46px; z-index: 2;
+  pointer-events: none;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pill-stone {
+  position: absolute; inset: 0;
+  background: #3a3a3a;
+  border: 2px solid; border-color: var(--border-dark) var(--border-light) var(--border-light) var(--border-dark);
+  transition: transform 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+/* ドラッグ中だけ Liquid Glass 風: 浮き上がって拡大し、背景が透けて屈折っぽく見える */
+.tab-pill.is-dragging, .sub-column.glass .sub-pill { will-change: transform; }
+.tab-pill.is-dragging { transition: none; }
+.tab-pill.is-dragging .pill-stone,
+.sub-column.glass .sub-pill .pill-stone {
+  transform: scale(1.14);
+  background: rgba(190, 210, 220, 0.18);
+  -webkit-backdrop-filter: blur(6px) saturate(1.7) brightness(1.18);
+  backdrop-filter: blur(6px) saturate(1.7) brightness(1.18);
+  border-color: rgba(255,255,255,0.38);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.6),
+    inset 0 -1px 0 rgba(255,255,255,0.28),
+    inset 1px 0 0 rgba(255,255,255,0.4),
+    inset -1px 0 0 rgba(255,255,255,0.22),
+    0 8px 18px rgba(0,0,0,0.4);
+}
 .tab-btn {
-  flex: 1; position: relative; z-index: 1;
+  flex: 1; position: relative; z-index: 3; min-width: 0;
   background: none; border: none; color: var(--muted);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   font-size: 11px; cursor: pointer; font-family: inherit;
+  -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
 }
 .tab-btn .ic { width: 20px; height: 20px; }
 .tab-btn.active { color: #fff; }
+.tab-caret { display: none; }
+
+/* おすすめサブタブ: メインタブ1項目 (80px) と同じ幅の縦カラム。
+   今日のおすすめが一番下 (メインタブに一番近い) */
+.sub-panel, .sub-column {
+  position: absolute; left: 0; bottom: 57px; width: 80px; height: 172px;
+  opacity: 0; transform: translate3d(0, 14px, 0) scale(0.97);
+  transform-origin: 50% 100%;
+  transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.sub-panel { z-index: 1; background: var(--panel-dark); border: 2px solid var(--border-mid); }
+.sub-column { z-index: 3; display: flex; flex-direction: column-reverse; gap: 4px; padding: 4px 0; }
+.sub-panel.show, .sub-column.show { opacity: 1; transform: translate3d(0, 0, 0) scale(1); will-change: transform, opacity; }
+.sub-panel.leaving, .sub-column.leaving { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.96); }
+.sub-btn {
+  flex: none; height: 52px; width: 100%; position: relative; z-index: 2;
+  background: none; border: none; color: var(--muted);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font-size: 10px; cursor: pointer; font-family: inherit; padding: 0 2px;
+  -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+}
+.sub-btn .ic { width: 18px; height: 18px; }
+.sub-btn span { white-space: nowrap; }
+.sub-btn.sel, .sub-btn.hot { color: #fff; }
+/* PC用サブピル (スマホではメインピル自体が上へ滑るので使わない) */
+.sub-pill { display: none; }
 
 @media (min-width: 820px) {
   body { padding-bottom: 0; }
   .layout { display: flex; align-items: flex-start; }
-  .tabs {
+  .tabbar-shell {
     position: sticky; top: 0; bottom: auto; left: auto; right: auto;
-    flex-direction: column; width: 172px; height: auto; flex: none;
-    border-top: none; border-right: 2px solid var(--border-mid);
-    min-height: 100vh; padding: 10px 8px; gap: 4px;
+    height: auto; padding-bottom: 0; flex: none; pointer-events: auto;
   }
-  .tab-pill { width: auto; height: 52px; left: 8px; right: 8px; top: 0; }
+  .tabs {
+    width: 172px; height: auto; min-height: 100vh;
+    flex-direction: column; gap: 4px; padding: 10px 8px;
+    border: none; border-right: 2px solid var(--border-mid);
+    transform: none; transition: none;
+    touch-action: auto;
+  }
+  .tabbar-shell[data-tab="list"] .tabs { transform: none; }
+  .update-orb { display: none; }
+  .tab-pill { left: 8px; top: 13px; width: calc(100% - 16px); height: 46px; }
+  .tab-pill.is-dragging .pill-stone { transform: scale(1.04, 1.14); }
   .tab-btn { flex: none; height: 52px; flex-direction: row; justify-content: flex-start; gap: 10px; padding: 0 12px; font-size: 14px; }
+  .tab-caret { display: block; margin-left: auto; font-size: 10px; color: var(--muted); }
+  /* PCサブタブ: メイン項目と同じ幅・高さの列が右に展開、ホバーでピルが滑る */
+  .sub-panel, .sub-column {
+    left: calc(100% + 6px); bottom: auto; top: 10px;
+    width: 156px; height: 172px;
+    transform: translate3d(-10px, 0, 0) scale(0.97);
+    transform-origin: 0% 50%;
+  }
+  .sub-column { flex-direction: column; padding: 4px 0; }
+  .sub-panel.show, .sub-column.show { transform: translate3d(0, 0, 0) scale(1); pointer-events: auto; }
+  .sub-panel.leaving, .sub-column.leaving { transform: translate3d(-12px, 0, 0) scale(0.96); }
+  .sub-btn { flex-direction: row; justify-content: flex-start; gap: 10px; padding: 0 12px; font-size: 13px; }
+  .sub-pill {
+    display: block; position: absolute; left: 4px; top: 7px; width: calc(100% - 8px); height: 46px; z-index: 1;
+    pointer-events: none;
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  }
   main { flex: 1; min-width: 0; }
 }
 
@@ -138,7 +241,7 @@ select, input[type="text"] {
   border: 2px solid; border-color: var(--border-dark) var(--border-light) var(--border-light) var(--border-dark);
   overflow: hidden;
 }
-.xpbar-fill { position: absolute; inset: 0; width: 0%; background: var(--xp); transition: width 0.5s ease; }
+.xpbar-fill { position: absolute; inset: 0; background: var(--xp); transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.5s ease; }
 .xpbar-ticks { position: absolute; inset: 0; display: flex; }
 .xpbar-ticks i { flex: 1; border-right: 2px solid rgba(0,0,0,0.55); }
 .xpbar-ticks i:last-child { border-right: none; }
@@ -203,11 +306,6 @@ select, input[type="text"] {
 .card .card-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
 /* ---------- おすすめ ---------- */
-.subnav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-.sub-btn.sel {
-  background: #3f7d22; color: #fff;
-  border-color: var(--border-dark) var(--border-light) var(--border-light) var(--border-dark);
-}
 .cal-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
 .cal-title { font-size: 17px; }
 .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; max-width: 420px; }
@@ -294,6 +392,24 @@ select, input[type="text"] {
 /* ---------- 一括DL ---------- */
 .bundle-panel { margin-top: 16px; }
 .bundle-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+
+
+/* ---------- 派生先の未対応警告 ---------- */
+.deriv-warn {
+  display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
+  background: #4a3410; color: #ffd94a; font-weight: bold; font-size: 13px;
+  border: 2px solid; border-color: #e8b93a #6b4d12 #6b4d12 #e8b93a;
+  padding: 10px 12px; margin-bottom: 12px; cursor: pointer; font-family: inherit;
+  animation: cardIn 0.25s ease both;
+}
+.deriv-warn:hover { background: #5a4013; }
+.flash-highlight { animation: flashHl 1.2s ease both; }
+@keyframes flashHl {
+  0%, 60% { box-shadow: 0 0 0 3px var(--amber); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+.rec-hint { margin: 0 0 10px; }
+@media (min-width: 820px) { .rec-hint { display: none; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001s !important; transition-duration: 0.001s !important; }

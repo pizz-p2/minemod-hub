@@ -5,7 +5,7 @@ const API = 'https://api.modrinth.com/v2';
 const LS_KEY = 'minemodhub.v2';
 const OLD_LS_MODS = 'minemodhub.mods';
 const OLD_LS_SET = 'minemodhub.settings';
-const VERSION_LABEL = 'v0.5-beta';
+const VERSION_LABEL = 'v0.6-beta';
 
 const DEFAULT_MODS = [
   'sodium', 'fabric-api', 'fabric-language-kotlin', 'iris', 'yacl',
@@ -41,7 +41,9 @@ const LOADER_LINKS = {
 const $ = (id) => document.getElementById(id);
 const els = {
   presetBar: $('presetBar'), presetSelect: $('presetSelect'), presetMeta: $('presetMeta'),
-  tabNav: $('tabNav'), tabPill: $('tabPill'),
+  tabNav: $('tabNav'), tabPill: $('tabPill'), tabbarShell: $('tabbarShell'),
+  subPanel: $('subPanel'), subColumn: $('subColumn'), subPill: $('subPill'), updateOrb: $('updateOrb'),
+  derivWarn: $('derivWarn'),
   version: $('gameVersion'), loader: $('loader'), loaderLink: $('loaderLink'),
   check: $('checkBtn'), sumCount: $('sumCount'), sumTarget: $('sumTarget'),
   xpFill: $('xpFill'), xpTicks: $('xpTicks'), sumPctOk: $('sumPctOk'), sumPctNg: $('sumPctNg'),
@@ -234,17 +236,25 @@ function classify(slug, eff) {
 
 async function checkAll() {
   if (!state.version) { setMessage('バージョンが選択されていません'); return; }
-  const eff = effectiveMods(activePreset());
+  // 派生先の未対応警告を出すため、派生プリセットの構成も一緒にチェックする
+  const slugSet = new Set(effectiveMods(activePreset()).map((e) => e.slug));
+  for (const d of descendantsOf(activePreset().id)) {
+    for (const e of effectiveMods(d)) slugSet.add(e.slug);
+  }
   els.check.disabled = true;
   els.check.innerHTML = icon('clock') + 'チェック中…';
+  els.updateOrb.disabled = true;
+  els.updateOrb.classList.add('checking');
   state.results = { target: targetKey(), bySlug: {} };
   renderList();
-  await Promise.all(eff.map(async (e) => {
-    try { state.results.bySlug[e.slug] = await checkOne(e.slug); }
-    catch { state.results.bySlug[e.slug] = { supported: false, versionNumber: null, versionType: null, deps: [], file: null, error: true }; }
+  await Promise.all([...slugSet].map(async (slug) => {
+    try { state.results.bySlug[slug] = await checkOne(slug); }
+    catch { state.results.bySlug[slug] = { supported: false, versionNumber: null, versionType: null, deps: [], file: null, error: true }; }
   }));
   els.check.disabled = false;
   els.check.innerHTML = icon('check') + 'チェック';
+  els.updateOrb.disabled = false;
+  els.updateOrb.classList.remove('checking');
   state.segment = 'unsupported';
   save();
   renderList();
@@ -392,31 +402,223 @@ function openMenu(anchorEl, items) {
   }), 0);
 }
 
-/* ================= タブ ================= */
+/* ================= タブ =================
+   スマホ: ピルをドラッグで滑らせる一続きジェスチャー。
+   横スライドでおすすめに来たらそのまま上へサブタブへ、逆も可。
+   ドラッグ追従は requestAnimationFrame で1フレーム1回だけ更新し、
+   移動は transform のみ (120fps / ProMotion 対応)。 */
 const TABS = ['rec', 'list', 'settings'];
+const REC_VIEWS = ['today', 'later', 'past'];
+const SUB_STEP = 56; // サブタブ1段の高さ (52 + gap 4)
+const pcQuery = window.matchMedia('(min-width: 820px)');
+const tabBtns = [...document.querySelectorAll('.tab-btn')];
+const subBtns = [...document.querySelectorAll('.sub-btn')];
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
 function setTab(tab) {
   state.tab = tab;
   save();
-  document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+  els.tabbarShell.dataset.tab = tab;
+  tabBtns.forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
   for (const t of TABS) $('view-' + t).hidden = t !== tab;
   const view = $('view-' + tab);
   view.style.animation = 'none'; void view.offsetWidth; view.style.animation = '';
   movePill();
   els.presetBar.style.display = tab === 'rec' ? 'none' : '';
+  if (tab !== 'rec') hideSubColumn(true);
   if (tab === 'rec') renderRec();
   if (tab === 'list') renderList();
   if (tab === 'settings') renderSettings();
 }
 function movePill() {
   const idx = TABS.indexOf(state.tab);
-  if (window.matchMedia('(min-width: 820px)').matches) {
-    els.tabPill.style.transform = `translateY(${10 + idx * 56}px)`;
+  if (pcQuery.matches) {
+    els.tabPill.style.transform = `translate3d(0, ${idx * SUB_STEP}px, 0)`;
   } else {
-    els.tabPill.style.transform = `translateX(${idx * 100}%)`;
+    const w = tabBtns[0].offsetWidth || 80;
+    els.tabPill.style.transform = `translate3d(${idx * w}px, 0, 0)`;
   }
 }
-document.querySelectorAll('.tab-btn').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
 window.addEventListener('resize', movePill);
+
+/* --- サブタブカラムの表示 / 退出アニメーション --- */
+let subHideTimer = 0;
+function showSubColumn() {
+  clearTimeout(subHideTimer);
+  els.subPanel.classList.remove('leaving');
+  els.subColumn.classList.remove('leaving');
+  els.subPanel.classList.add('show');
+  els.subColumn.classList.add('show');
+}
+function hideSubColumn(animate) {
+  if (!els.subColumn.classList.contains('show')) return;
+  els.subColumn.classList.remove('glass');
+  if (!animate) {
+    els.subPanel.classList.remove('show', 'leaving');
+    els.subColumn.classList.remove('show', 'leaving');
+    return;
+  }
+  els.subPanel.classList.add('leaving');
+  els.subColumn.classList.add('leaving');
+  clearTimeout(subHideTimer);
+  subHideTimer = setTimeout(() => {
+    els.subPanel.classList.remove('show', 'leaving');
+    els.subColumn.classList.remove('show', 'leaving');
+  }, 260);
+}
+function selectRecView(view) {
+  state.recView = view;
+  save();
+  if (state.tab !== 'rec') setTab('rec');
+  else renderRec();
+}
+
+/* --- タブのタップ (再タップ動作含む) --- */
+let suppressClickUntil = 0;
+tabBtns.forEach((b) => b.addEventListener('click', async () => {
+  if (Date.now() < suppressClickUntil) return;
+  const tab = b.dataset.tab;
+  if (tab !== state.tab) { setTab(tab); return; }
+  if (tab === 'rec') {
+    // 再タップで 今日 → あとで見る → 過去 を循環
+    selectRecView(REC_VIEWS[(REC_VIEWS.indexOf(state.recView) + 1) % REC_VIEWS.length]);
+  } else if (tab === 'list') {
+    // 再タップでプリセット切り替えオーバーレイ
+    const idx = await choiceOverlay({
+      title: 'プリセットを切り替える',
+      items: state.presets.map((p) => ({
+        label: p.name,
+        meta: p.id === state.activeId ? '使用中' : `全 ${effectiveMods(p).length} MOD`,
+        disabled: p.id === state.activeId,
+      })),
+    });
+    if (idx >= 0) {
+      state.activeId = state.presets[idx].id;
+      save(); renderList(); renderSettings();
+    }
+  }
+}));
+subBtns.forEach((b) => b.addEventListener('click', () => {
+  if (Date.now() < suppressClickUntil) return;
+  hideSubColumn(true);
+  selectRecView(b.dataset.recview);
+}));
+
+/* --- PC: おすすめタブへのホバーでサブタブ展開、ホバーでピルが滑る --- */
+function moveSubPill(idx) {
+  els.subPill.style.transform = `translate3d(0, ${idx * SUB_STEP}px, 0)`;
+}
+tabBtns[0].addEventListener('mouseenter', () => {
+  if (!pcQuery.matches) return;
+  moveSubPill(Math.max(0, REC_VIEWS.indexOf(state.recView)));
+  showSubColumn();
+});
+els.tabNav.addEventListener('mouseleave', () => {
+  if (pcQuery.matches) hideSubColumn(true);
+});
+subBtns.forEach((b, i) => b.addEventListener('mouseenter', () => {
+  if (!pcQuery.matches) return;
+  els.subColumn.classList.add('glass');
+  moveSubPill(i);
+  subBtns.forEach((x) => x.classList.toggle('hot', x === b));
+}));
+
+/* --- スマホ: 一続きドラッグジェスチャー --- */
+let drag = null;
+let dragRaf = 0;
+let dragPending = null;
+let lastDragKey = '';
+
+function renderDrag() {
+  dragRaf = 0;
+  if (!drag || !dragPending) return;
+  const { dx, dy } = dragPending;
+  dragPending = null;
+  const xFloat = clamp(drag.baseIdx + dx / drag.itemW, 0, 2);
+  const yFloat = clamp(-dy / SUB_STEP, 0, 3);
+  // モード遷移 (ヒステリシス付き): おすすめ付近で上へ入るとサブ、下へ戻って横へ抜けるとメイン
+  if (drag.mode === 'main' && xFloat < 0.45 && yFloat > 0.45) {
+    drag.mode = 'sub';
+    showSubColumn();
+  } else if (drag.mode === 'sub' && yFloat < 0.35 && xFloat > 0.45) {
+    drag.mode = 'main';
+    hideSubColumn(true);
+  }
+  const px = drag.mode === 'sub' ? 0 : xFloat;
+  const py = drag.mode === 'sub' ? yFloat : 0;
+  drag.px = px; drag.py = py;
+  const key = px.toFixed(3) + ',' + py.toFixed(3);
+  if (key === lastDragKey) return; // 値が変わらないフレームは再描画しない
+  lastDragKey = key;
+  els.tabPill.style.transform = `translate3d(${px * drag.itemW}px, ${-py * SUB_STEP}px, 0)`;
+  const hotTab = drag.mode === 'sub' ? 0 : Math.round(px);
+  tabBtns.forEach((b, i) => b.classList.toggle('active', i === hotTab));
+  const hotSub = drag.mode === 'sub' ? clamp(Math.round(py), 1, 3) - 1 : -1;
+  subBtns.forEach((b, i) => b.classList.toggle('hot', i === hotSub));
+}
+function scheduleDragRender(dx, dy) {
+  dragPending = { dx, dy };
+  if (!dragRaf) dragRaf = requestAnimationFrame(renderDrag);
+}
+
+els.tabNav.addEventListener('pointerdown', (e) => {
+  if (pcQuery.matches || e.button > 0) return;
+  const btn = e.target.closest('.tab-btn');
+  if (!btn) return;
+  const baseIdx = TABS.indexOf(btn.dataset.tab);
+  drag = {
+    id: e.pointerId, startX: e.clientX, startY: e.clientY,
+    baseIdx, mode: 'main', active: false,
+    itemW: btn.offsetWidth || 80, // 計測はジェスチャー開始時の1回だけ
+    px: baseIdx, py: 0,
+  };
+  lastDragKey = '';
+  try { els.tabNav.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+  // 触れたタブへピルを寄せる (スクラブ開始)
+  els.tabPill.style.transform = `translate3d(${baseIdx * drag.itemW}px, 0, 0)`;
+  tabBtns.forEach((b, i) => b.classList.toggle('active', i === baseIdx));
+});
+els.tabNav.addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.startX;
+  const dy = e.clientY - drag.startY;
+  if (!drag.active) {
+    if (Math.hypot(dx, dy) < 7) return;
+    drag.active = true;
+    els.tabPill.classList.add('is-dragging'); // Liquid Glass 質感へ
+  }
+  e.preventDefault();
+  scheduleDragRender(dx, dy);
+});
+function endDrag(e, cancelled) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const wasActive = drag.active;
+  if (wasActive && !cancelled) {
+    // 最終位置を同期フラッシュしてから確定判定
+    dragPending = { dx: e.clientX - drag.startX, dy: e.clientY - drag.startY };
+    if (dragRaf) cancelAnimationFrame(dragRaf);
+    renderDrag();
+  }
+  const { mode, px, py } = drag;
+  drag = null;
+  dragPending = null;
+  els.tabPill.classList.remove('is-dragging');
+  subBtns.forEach((b) => b.classList.remove('hot'));
+  if (!wasActive) return; // タップは click ハンドラに任せる (ピルは触れた位置のまま)
+  suppressClickUntil = Date.now() + 400;
+  hideSubColumn(true); // 選んだ後のカラム退出アニメーション
+  if (cancelled) { setTab(state.tab); return; }
+  if (mode === 'sub' && py >= 0.5) {
+    selectRecView(REC_VIEWS[clamp(Math.round(py), 1, 3) - 1]);
+    movePill(); // ピルはメインタブ位置へ戻る
+  } else if (mode === 'sub') {
+    setTab('rec'); // 下へ戻して離したらおすすめのまま (キャンセル)
+  } else {
+    setTab(TABS[clamp(Math.round(px), 0, 2)]);
+  }
+}
+els.tabNav.addEventListener('pointerup', (e) => endDrag(e, false));
+els.tabNav.addEventListener('pointercancel', (e) => endDrag(e, true));
 
 /* ================= MOD一覧 ================= */
 function setMessage(t) { els.message.textContent = t || ''; }
@@ -463,6 +665,14 @@ function modCard(e, eff, idx) {
     ${detail}${depHtml(slug, eff)}
   </article>`;
 }
+/* 派生先プリセットのうち、チェック結果で未対応MODを含むもの */
+function derivWarnings(preset) {
+  if (state.results.target !== targetKey()) return [];
+  return descendantsOf(preset.id).filter((d) => {
+    const deff = effectiveMods(d);
+    return deff.some((e) => classify(e.slug, deff) === 'unsupported');
+  });
+}
 function renderList() {
   const preset = activePreset();
   const eff = effectiveMods(preset);
@@ -480,7 +690,7 @@ function renderList() {
   els.sumCount.textContent = checked ? `${okCount} / ${total}` : `– / ${total}`;
   els.sumTarget.textContent = `対象: Minecraft ${state.version || '…'} / ${state.loader} ・ プリセット: ${preset.name}`;
   const pct = total ? Math.round((okCount / total) * 100) : 0;
-  els.xpFill.style.width = checked ? pct + '%' : '0%';
+  els.xpFill.style.transform = `scaleX(${checked ? pct / 100 : 0})`;
   els.xpTicks.innerHTML = Array.from({ length: Math.max(total, 1) }, () => '<i></i>').join('');
   els.sumPctOk.textContent = checked ? `対応済み ${pct}%` : '';
   els.sumPctNg.textContent = checked ? `未対応 ${total - okCount} 件` : 'まだチェックしていません';
@@ -490,6 +700,11 @@ function renderList() {
   document.querySelectorAll('.seg-btn').forEach((b) => {
     b.className = 'seg-btn' + (state.segment === b.dataset.seg ? ' sel-' + b.dataset.seg : '');
   });
+  // 派生先の構成で未対応がある場合の警告リンク
+  const warns = derivWarnings(preset);
+  els.derivWarn.innerHTML = warns.map((d) =>
+    `<button class="deriv-warn" data-deriv="${esc(d.id)}">${icon('warn')}<span>派生先の構成で未対応あり: ${esc(d.name)}</span></button>`
+  ).join('');
   // カード
   const shown = eff.filter((e) => {
     const c = classify(e.slug, eff);
@@ -505,6 +720,26 @@ function renderList() {
 document.querySelectorAll('.seg-btn').forEach((b) => b.addEventListener('click', () => {
   state.segment = b.dataset.seg; save(); renderList();
 }));
+/* 派生先の警告から、その派生プリセットの未対応一覧へジャンプ */
+els.derivWarn.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-deriv]');
+  if (!btn) return;
+  const target = presetById(btn.dataset.deriv);
+  if (!target) return;
+  state.activeId = target.id;
+  state.segment = 'unsupported';
+  save();
+  setTab('list');
+  renderSettings();
+  const seg = $('segment');
+  seg.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  for (const el of [seg, els.grid]) {
+    el.classList.remove('flash-highlight');
+    void el.offsetWidth;
+    el.classList.add('flash-highlight');
+    setTimeout(() => el.classList.remove('flash-highlight'), 1300);
+  }
+});
 els.grid.addEventListener('click', async (e) => {
   const rm = e.target.closest('[data-remove]');
   if (rm) {
@@ -536,6 +771,7 @@ els.presetSelect.addEventListener('change', () => {
   renderList(); renderSettings();
 });
 els.check.addEventListener('click', checkAll);
+els.updateOrb.addEventListener('click', checkAll);
 
 /* 一括ダウンロード (クライアント側ZIP) */
 els.bundleBtn.addEventListener('click', async () => {
@@ -691,9 +927,6 @@ els.calNext.addEventListener('click', () => {
   pastMonth = pastMonth.m === 12 ? { y: pastMonth.y + 1, m: 1 } : { y: pastMonth.y, m: pastMonth.m + 1 };
   renderRec();
 });
-document.querySelectorAll('.sub-btn').forEach((b) => b.addEventListener('click', () => {
-  state.recView = b.dataset.recview; save(); renderRec();
-}));
 
 /* おすすめ・あとで見る・過去 共通のカード操作 */
 async function onRecCardClick(e) {
@@ -832,6 +1065,7 @@ function renderSettings() {
     const meta = chain.length > 1 ? `${chain[1].name} の派生 ・ 全 ${effP.length} MOD` : `全 ${effP.length} MOD`;
     return `<div class="preset-row">
       <div class="grow"><div class="rname">${esc(p.name)}${p.id === state.activeId ? ' （使用中）' : ''}</div><div class="rmeta">${esc(meta)}</div></div>
+      ${derivWarnings(p).length ? '<span class="tag fresh">派生先で未対応あり</span>' : ''}
       <button class="icon-btn" data-pmenu="${esc(p.id)}" title="メニュー">${icon('dots')}</button>
     </div>`;
   }).join('');

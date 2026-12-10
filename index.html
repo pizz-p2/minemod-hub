@@ -134,21 +134,27 @@
 </header>
 
 <div class="layout">
-  <nav class="tabs" id="tabNav" aria-label="タブ">
-    <div class="tab-pill" id="tabPill"></div>
-    <button class="tab-btn" data-tab="rec"><svg class="ic"><use href="#i-star"/></svg><span>おすすめ</span></button>
-    <button class="tab-btn" data-tab="list"><svg class="ic"><use href="#i-list"/></svg><span>MOD一覧</span></button>
-    <button class="tab-btn" data-tab="settings"><svg class="ic"><use href="#i-gear"/></svg><span>設定</span></button>
-  </nav>
+  <div class="tabbar-shell" id="tabbarShell" data-tab="rec">
+    <nav class="tabs" id="tabNav" aria-label="タブ">
+      <div class="sub-panel" id="subPanel" aria-hidden="true"></div>
+      <div class="tab-pill" id="tabPill"><div class="pill-stone"></div></div>
+      <div class="sub-column" id="subColumn" aria-label="おすすめのサブタブ">
+        <div class="sub-pill" id="subPill"><div class="pill-stone"></div></div>
+        <button class="sub-btn" data-recview="today"><svg class="ic"><use href="#i-star"/></svg><span>今日のおすすめ</span></button>
+        <button class="sub-btn" data-recview="later"><svg class="ic"><use href="#i-clock"/></svg><span>あとで見る</span></button>
+        <button class="sub-btn" data-recview="past"><svg class="ic"><use href="#i-calendar"/></svg><span>過去のおすすめ</span></button>
+      </div>
+      <button class="tab-btn" data-tab="rec"><svg class="ic"><use href="#i-star"/></svg><span>おすすめ</span><span class="tab-caret" aria-hidden="true">▶</span></button>
+      <button class="tab-btn" data-tab="list"><svg class="ic"><use href="#i-list"/></svg><span>MOD一覧</span></button>
+      <button class="tab-btn" data-tab="settings"><svg class="ic"><use href="#i-gear"/></svg><span>設定</span></button>
+    </nav>
+    <button class="update-orb" id="updateOrb" title="チェック" aria-label="チェック"><svg class="ic"><use href="#i-check"/></svg></button>
+  </div>
 
   <main>
     <!-- おすすめ -->
     <section id="view-rec" class="view">
-      <div class="subnav">
-        <button class="btn btn-small sub-btn" data-recview="today"><svg class="ic"><use href="#i-star"/></svg>今日のおすすめ</button>
-        <button class="btn btn-small sub-btn" data-recview="later"><svg class="ic"><use href="#i-clock"/></svg>あとで見る</button>
-        <button class="btn btn-small sub-btn" data-recview="past"><svg class="ic"><use href="#i-calendar"/></svg>過去のおすすめ</button>
-      </div>
+      <p class="note rec-hint">おすすめタブを上へスライド（または再タップ）すると、あとで見る／過去のおすすめに切り替わります。</p>
       <div id="recToday">
         <h2 class="section-title" id="recDateTitle">今日のおすすめ</h2>
         <div id="recGrid" class="grid"></div>
@@ -186,6 +192,8 @@
         <div class="summary-pcts"><span id="sumPctOk"></span><span id="sumPctNg"></span></div>
         <p id="checkNote" class="note"></p>
       </section>
+
+      <div id="derivWarn"></div>
 
       <div class="segment" id="segment">
         <button class="seg-btn" data-seg="supported"><svg class="ic"><use href="#i-check"/></svg><span>対応済み</span><span class="seg-count" id="segOkCount"></span></button>
@@ -258,7 +266,7 @@
         <p class="note">現在のプリセットを .xlsx 形式で書き出します（ファイル名: プリセット名_MOD_list.xlsx）。</p>
       </section>
 
-      <footer class="app-footer">MineMOD HUB v0.5-beta (GitHub port)</footer>
+      <footer class="app-footer">MineMOD HUB v0.6-beta (GitHub port)</footer>
     </section>
   </main>
 </div>
