@@ -9,46 +9,262 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<!-- ピクセルアイコン (inline SVG sprite) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-pickaxe" viewBox="0 0 16 16">
+      <g shape-rendering="crispEdges">
+        <rect x="2" y="2" width="9" height="2" fill="#3fd6d0"/><rect x="9" y="3" width="3" height="2" fill="#3fd6d0"/>
+        <rect x="12" y="5" width="2" height="3" fill="#3fd6d0"/><rect x="1" y="3" width="2" height="3" fill="#3fd6d0"/>
+        <rect x="7" y="5" width="2" height="2" fill="#8a5a2b"/><rect x="6" y="7" width="2" height="2" fill="#8a5a2b"/>
+        <rect x="5" y="9" width="2" height="2" fill="#8a5a2b"/><rect x="4" y="11" width="2" height="2" fill="#8a5a2b"/>
+        <rect x="3" y="13" width="2" height="2" fill="#8a5a2b"/>
+      </g>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 16 16">
+      <g shape-rendering="crispEdges" fill="#7ee95a">
+        <rect x="2" y="8" width="2" height="2"/><rect x="4" y="10" width="2" height="2"/><rect x="6" y="12" width="2" height="2"/>
+        <rect x="8" y="10" width="2" height="2"/><rect x="10" y="8" width="2" height="2"/><rect x="12" y="6" width="2" height="2"/>
+        <rect x="12" y="4" width="2" height="2"/>
+      </g>
+    </symbol>
+    <symbol id="i-cross" viewBox="0 0 16 16">
+      <g shape-rendering="crispEdges" fill="#ff7a66">
+        <rect x="3" y="3" width="3" height="3"/><rect x="10" y="3" width="3" height="3"/><rect x="6" y="6" width="4" height="4"/>
+        <rect x="3" y="10" width="3" height="3"/><rect x="10" y="10" width="3" height="3"/>
+      </g>
+    </symbol>
+    <symbol id="i-warn" viewBox="0 0 16 16">
+      <g shape-rendering="crispEdges">
+        <rect x="7" y="2" width="2" height="2" fill="#f5c542"/><rect x="5" y="4" width="6" height="2" fill="#f5c542"/>
+        <rect x="3" y="6" width="10" height="2" fill="#f5c542"/><rect x="1" y="8" width="14" height="2" fill="#f5c542"/>
+        <rect x="0" y="10" width="16" height="3" fill="#f5c542"/>
+        <rect x="7" y="6" width="2" height="4" fill="#1c1c1c"/><rect x="7" y="11" width="2" height="1" fill="#1c1c1c"/>
+      </g>
+    </symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16">
+      <g shape-rendering="crispEdges">
+        <rect x="3" y="1" width="10" height="2" fill="#cfcfcf"/><rect x="3" y="13" width="10" height="2" fill="#cfcfcf"/>
+        <rect x="1" y="3" width="2" height="10" fill="#cfcfcf"/><rect x="13" y="3" width="2" height="10" fill="#cfcfcf"/>
+        <rect x="7" y="4" width="2" height="5" fill="#cfcfcf"/><rect x="7" y="8" width="4" height="2" fill="#cfcfcf"/>
+      </g>
+    </symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16">
+      <g shape-rendering="crispEdges" fill="currentColor">
+        <rect x="7" y="2" width="2" height="12"/><rect x="2" y="7" width="12" height="2"/>
+      </g>
+    </symbol>
+    <symbol id="i-download" viewBox="0 0 16 16">
+      <g shape-rendering="crispEdges" fill="currentColor">
+        <rect x="7" y="1" width="2" height="7"/><rect x="5" y="6" width="6" height="2"/><rect x="6" y="8" width="4" height="2"/>
+        <rect x="7" y="10" width="2" height="1"/><rect x="2" y="13" width="12" height="2"/>
+      </g>
+    </symbol>
+    <symbol id="i-calendar" viewBox="0 0 16 16">
+      <g shape-rendering="crispEdges">
+        <rect x="1" y="3" width="14" height="2" fill="#c0392b"/><rect x="1" y="5" width="14" height="9" fill="#e8e8e8"/>
+        <rect x="4" y="1" width="2" height="4" fill="#cfcfcf"/><rect x="10" y="1" width="2" height="4" fill="#cfcfcf"/>
+        <rect x="3" y="7" width="2" height="2" fill="#555"/><rect x="7" y="7" width="2" height="2" fill="#555"/>
+        <rect x="11" y="7" width="2" height="2" fill="#555"/><rect x="3" y="11" width="2" height="2" fill="#555"/>
+        <rect x="7" y="11" width="2" height="2" fill="#555"/><rect x="11" y="11" width="2" height="2" fill="#555"/>
+      </g>
+    </symbol>
+    <symbol id="i-gear" viewBox="0 0 16 16">
+      <g shape-rendering="crispEdges" fill="#d8d8d8">
+        <rect x="6" y="1" width="4" height="3"/><rect x="6" y="12" width="4" height="3"/>
+        <rect x="1" y="6" width="3" height="4"/><rect x="12" y="6" width="3" height="4"/>
+        <rect x="3" y="3" width="3" height="3"/><rect x="10" y="3" width="3" height="3"/>
+        <rect x="3" y="10" width="3" height="3"/><rect x="10" y="10" width="3" height="3"/>
+        <rect x="4" y="4" width="8" height="8"/><rect x="6" y="6" width="4" height="4" fill="#242424"/>
+      </g>
+    </symbol>
+    <symbol id="i-list" viewBox="0 0 16 16">
+      <g shape-rendering="crispEdges" fill="currentColor">
+        <rect x="2" y="3" width="3" height="3"/><rect x="7" y="4" width="7" height="1"/>
+        <rect x="2" y="7" width="3" height="3"/><rect x="7" y="8" width="7" height="1"/>
+        <rect x="2" y="11" width="3" height="3"/><rect x="7" y="12" width="7" height="1"/>
+      </g>
+    </symbol>
+    <symbol id="i-star" viewBox="0 0 16 16">
+      <g shape-rendering="crispEdges" fill="#ffd94a">
+        <rect x="7" y="1" width="2" height="4"/><rect x="5" y="5" width="6" height="2"/>
+        <rect x="2" y="7" width="12" height="2"/><rect x="4" y="9" width="8" height="2"/>
+        <rect x="4" y="11" width="3" height="3"/><rect x="9" y="11" width="3" height="3"/>
+      </g>
+    </symbol>
+    <symbol id="i-dots" viewBox="0 0 16 16">
+      <g shape-rendering="crispEdges" fill="currentColor">
+        <rect x="2" y="6" width="3" height="3"/><rect x="7" y="6" width="3" height="3"/><rect x="12" y="6" width="3" height="3"/>
+      </g>
+    </symbol>
+    <symbol id="i-folder" viewBox="0 0 16 16">
+      <g shape-rendering="crispEdges">
+        <rect x="1" y="4" width="6" height="2" fill="#d9a514"/><rect x="1" y="6" width="14" height="8" fill="#e8c33a"/>
+        <rect x="1" y="6" width="14" height="2" fill="#f5d76a"/>
+      </g>
+    </symbol>
+    <symbol id="i-sheet" viewBox="0 0 16 16">
+      <g shape-rendering="crispEdges">
+        <rect x="3" y="1" width="10" height="14" fill="#2e9e4f"/>
+        <rect x="5" y="4" width="6" height="1" fill="#fff"/><rect x="5" y="7" width="6" height="1" fill="#fff"/>
+        <rect x="5" y="10" width="6" height="1" fill="#fff"/>
+      </g>
+    </symbol>
+    <symbol id="i-link" viewBox="0 0 16 16">
+      <g shape-rendering="crispEdges" fill="currentColor">
+        <rect x="9" y="2" width="5" height="2"/><rect x="12" y="4" width="2" height="5"/>
+        <rect x="7" y="7" width="2" height="2"/><rect x="5" y="9" width="2" height="2"/>
+        <rect x="2" y="7" width="2" height="5"/><rect x="4" y="12" width="5" height="2"/>
+      </g>
+    </symbol>
+  </defs>
+</svg>
+
 <header class="topbar">
-  <h1>MineMOD HUB</h1>
-  <p class="tagline">Minecraft MOD バージョンチェッカー（GitHub移植版）</p>
+  <div class="brand">
+    <svg class="brand-icon"><use href="#i-pickaxe"/></svg>
+    <h1>MineMOD HUB</h1>
+    <span class="brand-sub">GitHub port</span>
+  </div>
+  <div class="preset-bar" id="presetBar">
+    <label for="presetSelect">プリセット</label>
+    <select id="presetSelect"></select>
+    <span id="presetMeta" class="preset-meta"></span>
+  </div>
 </header>
 
-<main>
-  <section class="panel controls">
-    <div class="control">
-      <label for="gameVersion">Minecraft バージョン</label>
-      <select id="gameVersion"><option value="">読み込み中…</option></select>
-    </div>
-    <div class="control">
-      <label for="loader">ローダー</label>
-      <select id="loader">
-        <option value="fabric">Fabric</option>
-        <option value="quilt">Quilt</option>
-        <option value="neoforge">NeoForge</option>
-        <option value="forge">Forge</option>
-      </select>
-    </div>
-    <button id="checkBtn" class="btn btn-green">チェック</button>
-    <span id="summary" class="summary"></span>
-  </section>
+<div class="layout">
+  <nav class="tabs" id="tabNav" aria-label="タブ">
+    <div class="tab-pill" id="tabPill"></div>
+    <button class="tab-btn" data-tab="rec"><svg class="ic"><use href="#i-star"/></svg><span>おすすめ</span></button>
+    <button class="tab-btn" data-tab="list"><svg class="ic"><use href="#i-list"/></svg><span>MOD一覧</span></button>
+    <button class="tab-btn" data-tab="settings"><svg class="ic"><use href="#i-gear"/></svg><span>設定</span></button>
+  </nav>
 
-  <section class="panel addmod">
-    <form id="addForm">
-      <input id="addInput" type="text" placeholder="Modrinthのスラッグを入力、または名前で検索" autocomplete="off">
-      <button type="submit" class="btn">追加 / 検索</button>
-    </form>
-    <div id="searchResults" class="search-results"></div>
-    <p id="message" class="message"></p>
-  </section>
+  <main>
+    <!-- おすすめ -->
+    <section id="view-rec" class="view">
+      <div class="subnav">
+        <button class="btn btn-small sub-btn" data-recview="today"><svg class="ic"><use href="#i-star"/></svg>今日のおすすめ</button>
+        <button class="btn btn-small sub-btn" data-recview="later"><svg class="ic"><use href="#i-clock"/></svg>あとで見る</button>
+        <button class="btn btn-small sub-btn" data-recview="past"><svg class="ic"><use href="#i-calendar"/></svg>過去のおすすめ</button>
+      </div>
+      <div id="recToday">
+        <h2 class="section-title" id="recDateTitle">今日のおすすめ</h2>
+        <div id="recGrid" class="grid"></div>
+      </div>
+      <div id="recLater" hidden>
+        <h2 class="section-title">あとで見る</h2>
+        <div id="laterGrid" class="grid"></div>
+        <p id="laterEmpty" class="note" hidden>「あとで見る」に入っているMODはありません。おすすめのカードから追加できます。</p>
+      </div>
+      <div id="recPast" hidden>
+        <h2 class="section-title">過去のおすすめ</h2>
+        <div class="cal-head">
+          <button class="btn btn-small" id="calPrev">◀</button>
+          <span id="calTitle" class="cal-title"></span>
+          <button class="btn btn-small" id="calNext">▶</button>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
+        <p class="note">選べるのは今日から2週間分までです。</p>
+        <h3 class="section-subtitle" id="pastDateTitle"></h3>
+        <div id="pastGrid" class="grid"></div>
+      </div>
+    </section>
 
-  <section>
-    <h2 class="section-title">MOD一覧 <span class="preset-name">プリセット: Legendary</span></h2>
-    <div id="modGrid" class="grid"></div>
-  </section>
-</main>
+    <!-- MOD一覧 -->
+    <section id="view-list" class="view" hidden>
+      <section class="panel summary-panel">
+        <div class="summary-top">
+          <div>
+            <div class="summary-count"><span id="sumCount">– / –</span></div>
+            <div class="summary-target" id="sumTarget"></div>
+          </div>
+          <button id="checkBtn" class="btn btn-green"><svg class="ic"><use href="#i-check"/></svg>チェック</button>
+        </div>
+        <div class="xpbar" id="xpBar"><div class="xpbar-fill" id="xpFill"></div><div class="xpbar-ticks" id="xpTicks"></div></div>
+        <div class="summary-pcts"><span id="sumPctOk"></span><span id="sumPctNg"></span></div>
+        <p id="checkNote" class="note"></p>
+      </section>
 
-<footer>MineMOD HUB v0.1-beta (GitHub port)</footer>
+      <div class="segment" id="segment">
+        <button class="seg-btn" data-seg="supported"><svg class="ic"><use href="#i-check"/></svg><span>対応済み</span><span class="seg-count" id="segOkCount"></span></button>
+        <button class="seg-btn" data-seg="unsupported"><svg class="ic"><use href="#i-cross"/></svg><span>未対応</span><span class="seg-count" id="segNgCount"></span></button>
+      </div>
+
+      <h2 class="section-title">MOD一覧</h2>
+      <div id="modGrid" class="grid"></div>
+      <p id="listEmpty" class="note" hidden></p>
+
+      <section class="panel bundle-panel" id="bundlePanel">
+        <div class="bundle-row">
+          <span>対応済みMODをまとめてダウンロード</span>
+          <button id="bundleBtn" class="btn"><svg class="ic"><use href="#i-download"/></svg>一括ダウンロード</button>
+        </div>
+        <p id="bundleNote" class="note"></p>
+      </section>
+    </section>
+
+    <!-- 設定 -->
+    <section id="view-settings" class="view" hidden>
+      <section class="panel">
+        <h2 class="section-title">チェック設定</h2>
+        <div class="controls">
+          <div class="control">
+            <label for="gameVersion">Minecraft バージョン</label>
+            <select id="gameVersion"><option value="">読み込み中…</option></select>
+          </div>
+          <div class="control">
+            <label for="loader">ローダー</label>
+            <select id="loader">
+              <option value="fabric">Fabric</option>
+              <option value="quilt">Quilt</option>
+              <option value="neoforge">NeoForge</option>
+              <option value="forge">Forge</option>
+            </select>
+          </div>
+          <a id="loaderLink" class="loader-link" href="https://fabricmc.net/use/installer/" target="_blank" rel="noopener"><svg class="ic"><use href="#i-link"/></svg>ローダーの公式配布ページ</a>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2 class="section-title">MODの追加・管理</h2>
+        <form id="addForm" class="add-form">
+          <input id="addInput" type="text" placeholder="Modrinthのスラッグを入力、または名前で検索" autocomplete="off">
+          <button type="submit" class="btn"><svg class="ic"><use href="#i-plus"/></svg>追加</button>
+        </form>
+        <div id="searchResults" class="search-results"></div>
+        <p id="message" class="message"></p>
+        <div id="manageList" class="manage-list"></div>
+
+        <h3 class="section-subtitle"><svg class="ic"><use href="#i-folder"/></svg> modsフォルダから取り込む</h3>
+        <p class="note">.jar ファイル（または mods フォルダ）を選ぶと、ハッシュで Modrinth と照合してMODを特定し、新しいプリセットとして保存できます。jar自体は送信されません（ハッシュのみ送信）。</p>
+        <div class="import-btns">
+          <label class="btn"><svg class="ic"><use href="#i-folder"/></svg>ファイルを選ぶ<input id="importFiles" type="file" accept=".jar" multiple hidden></label>
+          <label class="btn"><svg class="ic"><use href="#i-folder"/></svg>フォルダを選ぶ<input id="importFolder" type="file" webkitdirectory hidden></label>
+        </div>
+        <div id="importReview"></div>
+      </section>
+
+      <section class="panel">
+        <h2 class="section-title">プリセット管理</h2>
+        <div id="presetList" class="preset-list"></div>
+        <button id="presetAddBtn" class="btn"><svg class="ic"><use href="#i-plus"/></svg>プリセットを追加</button>
+      </section>
+
+      <section class="panel">
+        <h2 class="section-title">エクスポート</h2>
+        <button id="excelBtn" class="btn"><svg class="ic"><use href="#i-sheet"/></svg>エクスポート</button>
+        <p class="note">現在のプリセットを .xlsx 形式で書き出します（ファイル名: プリセット名_MOD_list.xlsx）。</p>
+      </section>
+
+      <footer class="app-footer">MineMOD HUB v0.5-beta (GitHub port)</footer>
+    </section>
+  </main>
+</div>
+
+<div id="overlayRoot"></div>
+<div id="menuRoot"></div>
 <script src="app.js"></script>
 </body>
 </html>
