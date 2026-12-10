@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MineMOD HUB</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <h1>MineMOD HUB</h1>
+  <p class="tagline">Minecraft MOD バージョンチェッカー（GitHub移植版）</p>
+</header>
+
+<main>
+  <section class="panel controls">
+    <div class="control">
+      <label for="gameVersion">Minecraft バージョン</label>
+      <select id="gameVersion"><option value="">読み込み中…</option></select>
+    </div>
+    <div class="control">
+      <label for="loader">ローダー</label>
+      <select id="loader">
+        <option value="fabric">Fabric</option>
+        <option value="quilt">Quilt</option>
+        <option value="neoforge">NeoForge</option>
+        <option value="forge">Forge</option>
+      </select>
+    </div>
+    <button id="checkBtn" class="btn btn-green">チェック</button>
+    <span id="summary" class="summary"></span>
+  </section>
+
+  <section class="panel addmod">
+    <form id="addForm">
+      <input id="addInput" type="text" placeholder="Modrinthのスラッグを入力、または名前で検索" autocomplete="off">
+      <button type="submit" class="btn">追加 / 検索</button>
+    </form>
+    <div id="searchResults" class="search-results"></div>
+    <p id="message" class="message"></p>
+  </section>
+
+  <section>
+    <h2 class="section-title">MOD一覧 <span class="preset-name">プリセット: Legendary</span></h2>
+    <div id="modGrid" class="grid"></div>
+  </section>
+</main>
+
+<footer>MineMOD HUB v0.1-beta (GitHub port)</footer>
+<script src="app.js"></script>
+</body>
+</html>
