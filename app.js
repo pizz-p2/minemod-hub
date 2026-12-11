@@ -5,7 +5,7 @@ const API = 'https://api.modrinth.com/v2';
 const LS_KEY = 'minemodhub.v2';
 const OLD_LS_MODS = 'minemodhub.mods';
 const OLD_LS_SET = 'minemodhub.settings';
-const VERSION_LABEL = 'v0.6-beta';
+const VERSION_LABEL = 'v0.7-beta';
 
 const DEFAULT_MODS = [
   'sodium', 'fabric-api', 'fabric-language-kotlin', 'iris', 'yacl',
@@ -523,7 +523,7 @@ subBtns.forEach((b, i) => b.addEventListener('mouseenter', () => {
   subBtns.forEach((x) => x.classList.toggle('hot', x === b));
 }));
 
-/* --- スマホ: 一続きドラッグジェスチャー --- */
+/* --- ドラッグジェスチャー (スマホ: 横+サブへの一続き / PC: 縦ドラッグ) --- */
 let drag = null;
 let dragRaf = 0;
 let dragPending = null;
@@ -534,6 +534,17 @@ function renderDrag() {
   if (!drag || !dragPending) return;
   const { dx, dy } = dragPending;
   dragPending = null;
+  if (drag.pc) {
+    // PC: 縦タブ列に沿ってピルが指 (マウス) に追従する
+    const mainY = clamp(drag.baseIdx + dy / SUB_STEP, 0, 2);
+    drag.mainY = mainY;
+    const key = 'pc,' + mainY.toFixed(3);
+    if (key === lastDragKey) return;
+    lastDragKey = key;
+    els.tabPill.style.transform = `translate3d(0, ${mainY * SUB_STEP}px, 0)`;
+    tabBtns.forEach((b, i) => b.classList.toggle('active', i === Math.round(mainY)));
+    return;
+  }
   const xFloat = clamp(drag.baseIdx + dx / drag.itemW, 0, 2);
   const yFloat = clamp(-dy / SUB_STEP, 0, 3);
   // モード遷移 (ヒステリシス付き): おすすめ付近で上へ入るとサブ、下へ戻って横へ抜けるとメイン
@@ -562,20 +573,22 @@ function scheduleDragRender(dx, dy) {
 }
 
 els.tabNav.addEventListener('pointerdown', (e) => {
-  if (pcQuery.matches || e.button > 0) return;
+  if (e.button > 0) return;
   const btn = e.target.closest('.tab-btn');
   if (!btn) return;
   const baseIdx = TABS.indexOf(btn.dataset.tab);
   drag = {
     id: e.pointerId, startX: e.clientX, startY: e.clientY,
-    baseIdx, mode: 'main', active: false,
+    baseIdx, mode: 'main', active: false, pc: pcQuery.matches,
     itemW: btn.offsetWidth || 80, // 計測はジェスチャー開始時の1回だけ
-    px: baseIdx, py: 0,
+    px: baseIdx, py: 0, mainY: baseIdx,
   };
   lastDragKey = '';
   try { els.tabNav.setPointerCapture(e.pointerId); } catch { /* ignore */ }
   // 触れたタブへピルを寄せる (スクラブ開始)
-  els.tabPill.style.transform = `translate3d(${baseIdx * drag.itemW}px, 0, 0)`;
+  els.tabPill.style.transform = drag.pc
+    ? `translate3d(0, ${baseIdx * SUB_STEP}px, 0)`
+    : `translate3d(${baseIdx * drag.itemW}px, 0, 0)`;
   tabBtns.forEach((b, i) => b.classList.toggle('active', i === baseIdx));
 });
 els.tabNav.addEventListener('pointermove', (e) => {
@@ -599,7 +612,7 @@ function endDrag(e, cancelled) {
     if (dragRaf) cancelAnimationFrame(dragRaf);
     renderDrag();
   }
-  const { mode, px, py } = drag;
+  const { mode, px, py, pc, mainY } = drag;
   drag = null;
   dragPending = null;
   els.tabPill.classList.remove('is-dragging');
@@ -608,7 +621,9 @@ function endDrag(e, cancelled) {
   suppressClickUntil = Date.now() + 400;
   hideSubColumn(true); // 選んだ後のカラム退出アニメーション
   if (cancelled) { setTab(state.tab); return; }
-  if (mode === 'sub' && py >= 0.5) {
+  if (pc) {
+    setTab(TABS[clamp(Math.round(mainY), 0, 2)]); // 離した位置のタブへ
+  } else if (mode === 'sub' && py >= 0.5) {
     selectRecView(REC_VIEWS[clamp(Math.round(py), 1, 3) - 1]);
     movePill(); // ピルはメインタブ位置へ戻る
   } else if (mode === 'sub') {
@@ -792,7 +807,7 @@ els.bundleBtn.addEventListener('click', async () => {
     } catch { failed.push(e.slug); }
   }
   const readme = [
-    'MineMOD HUB 一括ダウンロード',
+    'CraftMOD HUB 一括ダウンロード',
     `プリセット: ${activePreset().name}`,
     `対象: Minecraft ${state.version} / ${state.loader}`,
     `作成日時: ${new Date().toLocaleString('ja-JP')}`,
