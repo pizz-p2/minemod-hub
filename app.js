@@ -5,7 +5,7 @@ const API = 'https://api.modrinth.com/v2';
 const LS_KEY = 'minemodhub.v2';
 const OLD_LS_MODS = 'minemodhub.mods';
 const OLD_LS_SET = 'minemodhub.settings';
-const VERSION_LABEL = 'v0.9.1-beta';
+const VERSION_LABEL = 'v0.10-beta';
 
 /* iPad判定 (一括ダウンロード可否判定と同じ方式):
    iPadのSafariは Macintosh と名乗るがタッチポイントが複数ある */
