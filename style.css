@@ -55,7 +55,6 @@ h1, h2, h3, .section-title, .summary-count, .cal-title {
 .brand { display: flex; align-items: center; gap: 10px; }
 .brand-icon { width: 30px; height: 30px; image-rendering: pixelated; }
 .brand h1 { margin: 0; font-size: 24px; color: #fff; }
-.brand-sub { color: var(--muted); font-size: 11px; border: 1px solid var(--border-mid); padding: 1px 6px; }
 /* ---------- プリセット切り替え (MOD一覧上部の大きなカスタムドロップダウン) ---------- */
 .preset-switch { position: relative; margin-bottom: 14px; }
 .preset-switch-btn {
@@ -175,8 +174,11 @@ main { padding: 14px; }
 .tab-pill {
   position: absolute; left: 5px; top: 8px; width: calc(25% - 10px); height: 46px; z-index: 2;
   pointer-events: none;
-  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
 }
+/* PCで設定選択中は上のタブのピルをフェードアウト (設定側は専用の石がフェードイン) */
+.tab-pill.pill-faded { opacity: 0; }
+.tab-pill.pill-no-transition { transition: none; }
 .pill-stone {
   position: absolute; inset: 0;
   background: #3a3a3a;
@@ -184,7 +186,7 @@ main { padding: 14px; }
   transition: transform 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 /* ドラッグ中も石ボタンの見た目のまま滑る (追従中は遷移を切って指に付ける) */
-.tab-pill.is-dragging { will-change: transform; transition: none; }
+.tab-pill.is-dragging { will-change: transform; transition: opacity 0.25s ease; }
 .tab-btn {
   flex: 1; position: relative; z-index: 3; min-width: 0;
   background: none; border: none; color: var(--muted);
@@ -224,14 +226,21 @@ main { padding: 14px; }
 .sub-pill { display: none; }
 
 @media (min-width: 820px) {
-  body { padding-bottom: 0; }
-  .layout { display: flex; align-items: flex-start; }
+  /* PC: タブ領域は完全に固定し、スクロールするのはコンテンツ部分だけ。
+     ページ全体はスクロールさせず、main だけを独立スクロールにする */
+  body {
+    padding-bottom: 0;
+    display: flex; flex-direction: column;
+    height: 100dvh; overflow: hidden;
+  }
+  .topbar { flex: none; }
+  .layout { display: flex; align-items: stretch; flex: 1; min-height: 0; width: 100%; }
   .tabbar-shell {
-    position: sticky; top: 0; bottom: auto; left: auto; right: auto;
+    position: relative; top: auto; bottom: auto; left: auto; right: auto;
     height: auto; padding-bottom: 0; flex: none; pointer-events: auto;
   }
   .tabs {
-    width: 172px; height: auto; min-height: 100vh;
+    width: 172px; height: 100%; min-height: 0;
     flex-direction: column; gap: 4px; padding: 10px 8px;
     border: none; border-right: 2px solid var(--border-mid);
     transform: none; transition: none;
@@ -243,6 +252,14 @@ main { padding: 14px; }
   .tab-btn { flex: none; height: 52px; flex-direction: row; justify-content: flex-start; gap: 10px; padding: 0 12px; font-size: 14px; }
   /* ホーム/おすすめ/MOD一覧は上、設定だけ一番下に分離 */
   .tabs .tab-btn[data-tab="settings"] { margin-top: auto; }
+  /* 設定はピルを滑らせず、専用の石の選択表示をフェードイン/アウトする */
+  .tabs .tab-btn[data-tab="settings"]::before {
+    content: ''; position: absolute; inset: 3px 0; z-index: -1;
+    background: #3a3a3a;
+    border: 2px solid; border-color: var(--border-dark) var(--border-light) var(--border-light) var(--border-dark);
+    opacity: 0; transition: opacity 0.25s ease;
+  }
+  .tabbar-shell[data-tab="settings"] .tabs .tab-btn[data-tab="settings"]::before { opacity: 1; }
   .tab-caret { display: block; margin-left: auto; font-size: 11px; color: var(--muted); transition: transform 0.2s ease, color 0.2s ease; }
   /* サブタブが開いている間はキャレットが下を向いて状態が分かる */
   .tab-btn.sub-open .tab-caret { transform: rotate(90deg); color: var(--text); }
@@ -268,14 +285,20 @@ main { padding: 14px; }
     pointer-events: none;
     transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
   }
-  main { flex: 1; min-width: 0; }
+  main { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; }
 }
 
 
 /* ---------- iPad: 画面幅によらずiPhoneとほぼ同じ下部タブバー仕様 ----------
    (タブバーは常に左端固定。コンテンツの広さはそのまま) */
-html.is-ipad body { padding-bottom: var(--tab-h); }
-html.is-ipad .layout { display: block; }
+html.is-ipad body {
+  padding-bottom: var(--tab-h);
+  display: block; height: auto; overflow: visible; /* PCの固定レイアウトを打ち消す */
+}
+html.is-ipad .layout { display: block; flex: none; min-height: 0; }
+html.is-ipad main { overflow-y: visible; min-height: 0; }
+html.is-ipad .tabs .tab-btn[data-tab="settings"]::before { display: none; }
+html.is-ipad .tab-pill { opacity: 1; }
 html.is-ipad .tabbar-shell {
   position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 40;
   height: calc(62px + env(safe-area-inset-bottom, 0px));
@@ -540,7 +563,6 @@ select, input[type="text"] {
 .ic-big { width: 34px; height: 34px; }
 .ic-row { width: 24px; height: 24px; flex: none; }
 .section-title { display: flex; align-items: center; gap: 8px; }
-.brand-sub { display: inline-flex; align-items: center; gap: 5px; }
 .control label { display: inline-flex; align-items: center; gap: 5px; }
 .summary-count { display: flex; align-items: center; gap: 10px; }
 .bundle-row > span { display: inline-flex; align-items: center; gap: 8px; }
@@ -675,7 +697,6 @@ html.light .topbar {
   border-bottom: 3px solid #54381f;
 }
 html.light .brand h1 { color: #fff; text-shadow: 2px 2px 0 rgba(0,0,0,0.45); }
-html.light .brand-sub { color: #f2e8d5; border-color: #a9742f; background: rgba(0,0,0,0.25); }
 html.light .preset-switch-name,
 html.light .summary-count,
 html.light .tab-btn.active,
@@ -684,6 +705,7 @@ html.light .sub-btn.hot { color: var(--text); }
 /* タブバーは石、選択ピルは明るい石ボタン */
 html.light .tabs, html.light .sub-panel { background: #9a9a9a; }
 html.light .pill-stone { background: #d8d8d8; }
+html.light .tabs .tab-btn[data-tab="settings"]::before { background: #d8d8d8; }
 html.light .tab-btn, html.light .sub-btn { color: #2f2f2f; }
 /* ボタンはオークの木材 */
 html.light .btn,

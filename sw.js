@@ -2,13 +2,14 @@
    アプリシェルだけをキャッシュしてオフライン起動できるようにする。
    Modrinth API等の外部通信は一切キャッシュせずネットワーク優先。
    バージョンを上げたら CACHE_NAME も上げること (古いキャッシュは activate で削除)。 */
-const CACHE_NAME = 'craftmod-hub-v0.11-beta-svg';
+const CACHE_NAME = 'craftmod-hub-v0.12-beta';
 const APP_SHELL = [
   './',
   './index.html',
-  './style.css?v=0.11-beta',
-  './app.js?v=0.11-beta',
+  './style.css?v=0.12-beta',
+  './app.js?v=0.12-beta',
   './manifest.webmanifest',
+  './favicon.svg',
   './icons/icon.svg',
   './icons/icon-maskable.svg',
 ];

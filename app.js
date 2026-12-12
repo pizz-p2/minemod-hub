@@ -5,7 +5,7 @@ const API = 'https://api.modrinth.com/v2';
 const LS_KEY = 'minemodhub.v2';
 const OLD_LS_MODS = 'minemodhub.mods';
 const OLD_LS_SET = 'minemodhub.settings';
-const VERSION_LABEL = 'v0.11-beta';
+const VERSION_LABEL = 'v0.12-beta';
 
 /* iPad判定 (一括ダウンロード可否判定と同じ方式):
    iPadのSafariは Macintosh と名乗るがタッチポイントが複数ある */
@@ -501,6 +501,7 @@ const subBtns = [...document.querySelectorAll('.sub-btn')];
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 function setTab(tab) {
+  const prevTab = state.tab;
   state.tab = tab;
   save();
   els.tabbarShell.dataset.tab = tab;
@@ -508,7 +509,16 @@ function setTab(tab) {
   for (const t of TABS) $('view-' + t).hidden = t !== tab;
   const view = $('view-' + tab);
   view.style.animation = 'none'; void view.offsetWidth; view.style.animation = '';
-  movePill();
+  if (isPcLayout() && prevTab === 'settings' && tab !== 'settings') {
+    /* 設定から戻るときはピルを滑らせず、行き先へ瞬時に置いてからフェードイン */
+    els.tabPill.classList.add('pill-no-transition');
+    movePill(true);
+    void els.tabPill.offsetWidth;
+    els.tabPill.classList.remove('pill-no-transition');
+    requestAnimationFrame(() => els.tabPill.classList.remove('pill-faded'));
+  } else {
+    movePill();
+  }
   closePresetMenu();
   if (tab !== 'rec') hideSubColumn(true);
   if (tab === 'home') renderHome();
@@ -516,12 +526,14 @@ function setTab(tab) {
   if (tab === 'list') renderList();
   if (tab === 'settings') renderSettings();
 }
-/* PC左タブ列での各タブのピルY位置。設定だけ一番下に分離しているため
-   等間隔前提にせず、ボタンの実位置 (offsetTop) から求める */
+/* PC左タブ列でのピルY位置は上の3タブ (ホーム/おすすめ/MOD一覧) のみ。
+   設定は一番下に分離し、ピルを滑らせずフェードで選択表示する */
+const PC_TOP_TABS = 3;
+let lastTopIdx = 0; // 設定表示中にピルを置いておく (フェードアウトした) 上タブ位置
 function pcPillPositions() {
-  const pos = tabBtns.map((b) => (b.offsetTop || 0) - 10);
+  const pos = tabBtns.slice(0, PC_TOP_TABS).map((b) => (b.offsetTop || 0) - 10);
   const ok = pos.every((y, i) => i === 0 || y > pos[i - 1]);
-  return ok ? pos : tabBtns.map((_, i) => i * SUB_STEP);
+  return ok ? pos : pos.map((_, i) => i * SUB_STEP);
 }
 function pcPillY(idxFloat) {
   const pos = pcPillPositions();
@@ -538,11 +550,16 @@ function pcIdxFromY(y) {
   }
   return pos.length - 1;
 }
-function movePill() {
+function movePill(deferFadeIn = false) {
   const idx = TABS.indexOf(state.tab);
   if (isPcLayout()) {
-    els.tabPill.style.transform = `translate3d(0, ${pcPillY(idx)}px, 0)`;
+    const onSettings = state.tab === 'settings';
+    if (!onSettings) lastTopIdx = idx;
+    // 設定中はピルを直前の上タブ位置に置いたままフェードアウト (一番下へ滑らせない)
+    els.tabPill.style.transform = `translate3d(0, ${pcPillY(onSettings ? lastTopIdx : idx)}px, 0)`;
+    els.tabPill.classList.toggle('pill-faded', onSettings || deferFadeIn);
   } else {
+    els.tabPill.classList.remove('pill-faded');
     const w = tabBtns[0].offsetWidth || 80;
     els.tabPill.style.transform = `translate3d(${idx * w}px, 0, 0)`;
   }
@@ -789,11 +806,14 @@ els.tabNav.addEventListener('pointerdown', (e) => {
      ブラウザが後続の click をキャプチャ先 (tabNav) へ付け替えてしまい、
      タブボタンの click が発火せず PC でタブ切り替えできなくなる。
      キャプチャはドラッグが確定した時点 (pointermove) で行う。 */
-  // 触れたタブへピルを寄せる (スクラブ開始)
-  els.tabPill.style.transform = drag.pc
-    ? `translate3d(0, ${pcPillY(baseIdx)}px, 0)`
-    : `translate3d(${baseIdx * drag.itemW}px, 0, 0)`;
-  tabBtns.forEach((b, i) => b.classList.toggle('active', i === baseIdx));
+  // 触れたタブへピルを寄せる (スクラブ開始)。
+  // PCの設定はクリック専用でフェード表示なので、ピルも選択表示も動かさない
+  if (!(drag.pc && btn.dataset.tab === 'settings')) {
+    els.tabPill.style.transform = drag.pc
+      ? `translate3d(0, ${pcPillY(baseIdx)}px, 0)`
+      : `translate3d(${baseIdx * drag.itemW}px, 0, 0)`;
+    tabBtns.forEach((b, i) => b.classList.toggle('active', i === baseIdx));
+  }
 });
 els.tabNav.addEventListener('pointermove', (e) => {
   if (!drag || e.pointerId !== drag.id) return;
@@ -801,10 +821,12 @@ els.tabNav.addEventListener('pointermove', (e) => {
   const dy = e.clientY - drag.startY;
   if (!drag.active) {
     if (Math.hypot(dx, dy) < 7) return;
+    if (drag.pc && drag.btn.dataset.tab === 'settings') return; // PCの設定はドラッグ不可
     drag.active = true;
     // ドラッグ確定後にキャプチャして、バーの外へ出ても追従できるようにする
     try { els.tabNav.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     els.tabPill.classList.add('is-dragging'); // 追従中は遷移を切る
+    els.tabPill.classList.remove('pill-faded'); // 設定表示中から上タブをドラッグしたらピルを出す
   }
   e.preventDefault();
   scheduleDragRender(dx, dy);
@@ -818,13 +840,20 @@ function endDrag(e, cancelled) {
     if (dragRaf) cancelAnimationFrame(dragRaf);
     renderDrag();
   }
-  const { mode, px, py, pc, mainY, btn } = drag;
+  const { mode, px, py, pc, mainY, btn, startX: dragStartX, startY: dragStartY } = drag;
   drag = null;
   dragPending = null;
   els.tabPill.classList.remove('is-dragging');
   subBtns.forEach((b) => b.classList.remove('hot'));
   if (!wasActive) {
     if (cancelled) {
+      movePill();
+      tabBtns.forEach((b) => b.classList.toggle('active', b.dataset.tab === state.tab));
+      return;
+    }
+    // PCの設定からドラッグして離した場合は切り替えない (クリック専用)
+    if (pc && btn.dataset.tab === 'settings'
+      && Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) >= 7) {
       movePill();
       tabBtns.forEach((b) => b.classList.toggle('active', b.dataset.tab === state.tab));
       return;
@@ -842,7 +871,7 @@ function endDrag(e, cancelled) {
   hideSubColumn(true); // 選んだ後のカラム退出アニメーション
   if (cancelled) { setTab(state.tab); return; }
   if (pc) {
-    setTab(TABS[clamp(Math.round(mainY), 0, TABS.length - 1)]); // 離した位置のタブへ
+    setTab(TABS[clamp(Math.round(mainY), 0, PC_TOP_TABS - 1)]); // 離した位置の上タブへ (設定はドラッグ対象外)
   } else if (mode === 'sub' && py >= 0.5) {
     selectRecView(REC_VIEWS[clamp(Math.round(py), 1, 3) - 1]);
     movePill(); // ピルはメインタブ位置へ戻る
