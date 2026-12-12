@@ -141,6 +141,7 @@ main { padding: 14px; }
 .sub-panel { z-index: 1; background: var(--panel-dark); border: 2px solid var(--border-mid); }
 .sub-column { z-index: 3; display: flex; flex-direction: column-reverse; gap: 4px; padding: 4px 0; }
 .sub-panel.show, .sub-column.show { opacity: 1; transform: translate3d(0, 0, 0) scale(1); will-change: transform, opacity; }
+.sub-column.show { pointer-events: auto; } /* 再タップで開いた列はタップで選べる */
 .sub-panel.leaving, .sub-column.leaving { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.96); }
 .sub-btn {
   flex: none; height: 52px; width: 100%; position: relative; z-index: 2;
@@ -193,6 +194,48 @@ main { padding: 14px; }
   }
   main { flex: 1; min-width: 0; }
 }
+
+
+/* ---------- iPad: iPhoneとほぼ同じ下部タブバー仕様、ただし左端固定 ----------
+   (中央揃えスライドはiPhoneのみ。コンテンツの広さはそのまま) */
+html.is-ipad body { padding-bottom: var(--tab-h); }
+html.is-ipad .layout { display: block; }
+html.is-ipad .tabbar-shell {
+  position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 40;
+  height: calc(62px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  pointer-events: none;
+}
+html.is-ipad .tabbar-shell[data-tab] .tabs {
+  width: 240px; height: 62px; min-height: 0;
+  flex-direction: row; gap: 0; padding: 0;
+  border: 2px solid var(--border-mid); border-bottom: none;
+  transform: translate3d(8px, 0, 0); /* 常に左端固定、中央へ移動しない */
+  transition: none;
+  touch-action: none;
+}
+html.is-ipad .update-orb { display: flex; }
+html.is-ipad .tab-pill { left: 5px; top: 8px; width: 70px; height: 46px; }
+html.is-ipad .tab-pill.is-dragging .pill-stone { transform: scale(1.14); }
+html.is-ipad .tab-btn {
+  flex: 1; height: auto; flex-direction: column; justify-content: center;
+  gap: 2px; padding: 0; font-size: 11px;
+}
+html.is-ipad .tab-caret { display: none; }
+html.is-ipad .sub-panel, html.is-ipad .sub-column {
+  left: 0; bottom: 57px; top: auto; width: 80px; height: 172px;
+  transform: translate3d(0, 14px, 0) scale(0.97);
+  transform-origin: 50% 100%;
+}
+html.is-ipad .sub-column { flex-direction: column-reverse; padding: 4px 0; }
+html.is-ipad .sub-panel.show, html.is-ipad .sub-column.show { transform: translate3d(0, 0, 0) scale(1); }
+html.is-ipad .sub-panel.leaving, html.is-ipad .sub-column.leaving { transform: translate3d(0, 18px, 0) scale(0.96); }
+html.is-ipad .sub-btn {
+  flex-direction: column; justify-content: center; gap: 2px; padding: 0 2px; font-size: 10px;
+}
+html.is-ipad .sub-pill { display: none; }
+html.is-ipad main { flex: none; }
+html.is-ipad .rec-hint { display: block; }
 
 /* ---------- 共通部品 ---------- */
 .panel {
@@ -414,3 +457,55 @@ select, input[type="text"] {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001s !important; transition-duration: 0.001s !important; }
 }
+
+/* ---------- ドット絵アイコンのサイズ・配置 ---------- */
+.ic-sm { width: 13px; height: 13px; }
+.ic-title { width: 22px; height: 22px; }
+.ic-big { width: 34px; height: 34px; }
+.ic-row { width: 24px; height: 24px; flex: none; }
+.section-title { display: flex; align-items: center; gap: 8px; }
+.brand-sub { display: inline-flex; align-items: center; gap: 5px; }
+.preset-bar label, .control label { display: inline-flex; align-items: center; gap: 5px; }
+.summary-count { display: flex; align-items: center; gap: 10px; }
+.bundle-row > span { display: inline-flex; align-items: center; gap: 8px; }
+.card .deps { display: flex; align-items: center; gap: 6px; }
+.tag { display: inline-flex; align-items: center; gap: 4px; }
+.note .ic { vertical-align: -2px; margin-right: 4px; }
+.choice-item .ic { flex: none; }
+#calPrev, #calNext { padding: 6px 10px; }
+.app-footer .ic { vertical-align: -2px; }
+
+/* ---------- 表示設定トグル / タブバー中央移動の切り替え ---------- */
+.toggle-row {
+  display: flex; align-items: center; gap: 10px; cursor: pointer;
+  background: var(--panel-dark); border: 2px solid var(--border-mid);
+  padding: 10px 12px; font-size: 14px; user-select: none; -webkit-user-select: none;
+}
+.toggle-row > span:first-child { display: inline-flex; align-items: center; gap: 8px; flex: 1; }
+.toggle-input { position: absolute; opacity: 0; pointer-events: none; }
+.toggle-switch {
+  flex: none; width: 52px; height: 28px; position: relative;
+  background: #3d3d3d;
+  border: 2px solid; border-color: var(--border-dark) var(--border-light) var(--border-light) var(--border-dark);
+  transition: background 0.18s ease;
+}
+.toggle-knob {
+  position: absolute; left: 2px; top: 2px; width: 20px; height: 20px;
+  background: #8f8f8f;
+  border: 2px solid; border-color: #c9c9c9 #4c4c4c #4c4c4c #c9c9c9;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease;
+}
+.toggle-input:checked + .toggle-switch { background: var(--green-dark); }
+.toggle-input:checked + .toggle-switch .toggle-knob { transform: translate3d(24px, 0, 0); background: var(--green-hi); }
+.toggle-input:focus-visible + .toggle-switch { outline: 2px solid var(--xp); outline-offset: 2px; }
+
+/* 設定オフ: スマホでも左端固定 (iPadは既定で左端固定) */
+@media (max-width: 819px) {
+  html.tab-center-off .tabbar-shell[data-tab] .tabs { transform: translate3d(8px, 0, 0); }
+}
+/* 設定オン: iPadでも中央へスライド移動 (MOD一覧では左寄せ＋更新ボタン) */
+html.is-ipad.tab-center-on .tabbar-shell[data-tab] .tabs {
+  transform: translate3d(calc(50vw - 120px), 0, 0);
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+html.is-ipad.tab-center-on .tabbar-shell[data-tab="list"] .tabs { transform: translate3d(8px, 0, 0); }

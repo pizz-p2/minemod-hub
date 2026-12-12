@@ -5,7 +5,13 @@ const API = 'https://api.modrinth.com/v2';
 const LS_KEY = 'minemodhub.v2';
 const OLD_LS_MODS = 'minemodhub.mods';
 const OLD_LS_SET = 'minemodhub.settings';
-const VERSION_LABEL = 'v0.7-beta';
+const VERSION_LABEL = 'v0.8-beta';
+
+/* iPad判定 (一括ダウンロード可否判定と同じ方式):
+   iPadのSafariは Macintosh と名乗るがタッチポイントが複数ある */
+const IS_IPAD = /iPad/.test(navigator.userAgent)
+  || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+if (IS_IPAD) document.documentElement.classList.add('is-ipad');
 
 const DEFAULT_MODS = [
   'sodium', 'fabric-api', 'fabric-language-kotlin', 'iris', 'yacl',
@@ -53,7 +59,7 @@ const els = {
   addForm: $('addForm'), addInput: $('addInput'), searchResults: $('searchResults'), message: $('message'),
   manageList: $('manageList'), presetList: $('presetList'), presetAddBtn: $('presetAddBtn'),
   importFiles: $('importFiles'), importFolder: $('importFolder'), importReview: $('importReview'),
-  excelBtn: $('excelBtn'),
+  excelBtn: $('excelBtn'), tabCenterToggle: $('tabCenterToggle'),
   recGrid: $('recGrid'), recDateTitle: $('recDateTitle'),
   laterGrid: $('laterGrid'), laterEmpty: $('laterEmpty'),
   calGrid: $('calGrid'), calTitle: $('calTitle'), calPrev: $('calPrev'), calNext: $('calNext'),
@@ -86,6 +92,7 @@ function defaultState() {
     later: [],
     results: { target: '', bySlug: {} },
     tab: 'rec', segment: 'unsupported', recView: 'today',
+    tabCenter: null, // null=デバイス既定 (スマホ:中央移動あり / iPad:左端固定)
   };
 }
 function loadState() {
@@ -242,7 +249,7 @@ async function checkAll() {
     for (const e of effectiveMods(d)) slugSet.add(e.slug);
   }
   els.check.disabled = true;
-  els.check.innerHTML = icon('clock') + 'チェック中…';
+  els.check.innerHTML = icon('potion') + 'チェック中…';
   els.updateOrb.disabled = true;
   els.updateOrb.classList.add('checking');
   state.results = { target: targetKey(), bySlug: {} };
@@ -252,7 +259,7 @@ async function checkAll() {
     catch { state.results.bySlug[slug] = { supported: false, versionNumber: null, versionType: null, deps: [], file: null, error: true }; }
   }));
   els.check.disabled = false;
-  els.check.innerHTML = icon('check') + 'チェック';
+  els.check.innerHTML = icon('refresh') + 'チェック';
   els.updateOrb.disabled = false;
   els.updateOrb.classList.remove('checking');
   state.segment = 'unsupported';
@@ -342,7 +349,7 @@ function nameOverlay({ title, initial, okLabel, extraHtml }) {
       ${extraHtml || ''}
       <input type="text" id="ovInput" value="${esc(initial || '')}">
       <div class="overlay-btns">
-        <button class="btn" id="ovCancel">やめる</button>
+        <button class="btn" id="ovCancel">${icon('cross')}やめる</button>
         <button class="btn btn-green" id="ovOk">${icon('check')}${esc(okLabel || '決定')}</button>
       </div>`);
     const input = ov.querySelector('#ovInput');
@@ -359,8 +366,8 @@ function confirmOverlay({ title, body, okLabel, danger }) {
       <h3>${esc(title)}</h3>
       <p class="note" style="font-size:14px;color:var(--text)">${body}</p>
       <div class="overlay-btns">
-        <button class="btn" id="ovCancel">やめる</button>
-        <button class="btn ${danger ? 'btn-danger' : 'btn-green'}" id="ovOk">${esc(okLabel || 'OK')}</button>
+        <button class="btn" id="ovCancel">${icon('cross')}やめる</button>
+        <button class="btn ${danger ? 'btn-danger' : 'btn-green'}" id="ovOk">${icon(danger ? 'trash' : 'check')}${esc(okLabel || 'OK')}</button>
       </div>`);
     ov.querySelector('#ovCancel').addEventListener('click', () => { closeOverlay(); resolve(false); });
     ov.querySelector('#ovOk').addEventListener('click', () => { closeOverlay(); resolve(true); });
@@ -373,10 +380,10 @@ function choiceOverlay({ title, items, note }) {
       ${note ? `<p class="note">${esc(note)}</p>` : ''}
       <div class="choice-list">${items.map((it, i) => `
         <button class="choice-item" data-i="${i}" ${it.disabled ? 'disabled' : ''}>
-          <span>${esc(it.label)}</span>${it.meta ? `<span class="rmeta">${esc(it.meta)}</span>` : ''}
+          ${icon(it.icon || 'chest')}<span>${esc(it.label)}</span>${it.meta ? `<span class="rmeta">${esc(it.meta)}</span>` : ''}
         </button>`).join('')}
       </div>
-      <div class="overlay-btns"><button class="btn" id="ovCancel">やめる</button></div>`);
+      <div class="overlay-btns"><button class="btn" id="ovCancel">${icon('cross')}やめる</button></div>`);
     ov.querySelector('#ovCancel').addEventListener('click', () => { closeOverlay(); resolve(-1); });
     ov.querySelectorAll('.choice-item').forEach((b) => {
       b.addEventListener('click', () => { closeOverlay(); resolve(Number(b.dataset.i)); });
@@ -389,7 +396,7 @@ function openMenu(anchorEl, items) {
   const r = anchorEl.getBoundingClientRect();
   const menu = document.createElement('div');
   menu.className = 'pop-menu';
-  menu.innerHTML = items.map((it, i) => `<button data-i="${i}" class="${it.danger ? 'danger' : ''}">${esc(it.label)}</button>`).join('');
+  menu.innerHTML = items.map((it, i) => `<button data-i="${i}" class="${it.danger ? 'danger' : ''}">${icon(it.icon || 'dots')}${esc(it.label)}</button>`).join('');
   els.menuRoot.appendChild(menu);
   const mw = 200;
   menu.style.left = Math.max(4, Math.min(r.right - mw, window.innerWidth - mw - 4)) + 'px';
@@ -411,6 +418,8 @@ const TABS = ['rec', 'list', 'settings'];
 const REC_VIEWS = ['today', 'later', 'past'];
 const SUB_STEP = 56; // サブタブ1段の高さ (52 + gap 4)
 const pcQuery = window.matchMedia('(min-width: 820px)');
+/* iPadは画面が広くてもPC表示にせず、iPhoneとほぼ同じ下部タブバー仕様にする */
+const isPcLayout = () => !IS_IPAD && pcQuery.matches;
 const tabBtns = [...document.querySelectorAll('.tab-btn')];
 const subBtns = [...document.querySelectorAll('.sub-btn')];
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -432,7 +441,7 @@ function setTab(tab) {
 }
 function movePill() {
   const idx = TABS.indexOf(state.tab);
-  if (pcQuery.matches) {
+  if (isPcLayout()) {
     els.tabPill.style.transform = `translate3d(0, ${idx * SUB_STEP}px, 0)`;
   } else {
     const w = tabBtns[0].offsetWidth || 80;
@@ -440,17 +449,24 @@ function movePill() {
   }
 }
 window.addEventListener('resize', movePill);
+if (pcQuery.addEventListener) pcQuery.addEventListener('change', () => { hideSubColumn(false); movePill(); });
 
 /* --- サブタブカラムの表示 / 退出アニメーション --- */
 let subHideTimer = 0;
-function showSubColumn() {
+let subMode = null; // 'hover' | 'pinned' | 'drag'
+let subHoverSuppressed = false;
+const subShown = () => els.subColumn.classList.contains('show')
+  && !els.subColumn.classList.contains('leaving');
+function showSubColumn(mode) {
   clearTimeout(subHideTimer);
+  if (mode) subMode = mode;
   els.subPanel.classList.remove('leaving');
   els.subColumn.classList.remove('leaving');
   els.subPanel.classList.add('show');
   els.subColumn.classList.add('show');
 }
 function hideSubColumn(animate) {
+  subMode = null;
   if (!els.subColumn.classList.contains('show')) return;
   els.subColumn.classList.remove('glass');
   if (!animate) {
@@ -473,6 +489,17 @@ function selectRecView(view) {
   else renderRec();
 }
 
+/* おすすめ再タップ: 循環切り替えはせず、縦サブタブ列を開閉する (Space v4.7) */
+function toggleSubColumn() {
+  if (subShown() && subMode === 'pinned') {
+    hideSubColumn(true);
+    if (isPcLayout()) subHoverSuppressed = true; // 閉じた直後にホバーで再表示しない
+    return;
+  }
+  if (isPcLayout()) moveSubPill(Math.max(0, REC_VIEWS.indexOf(state.recView)));
+  showSubColumn('pinned');
+}
+
 /* --- タブのタップ (再タップ動作含む) --- */
 let suppressClickUntil = 0;
 tabBtns.forEach((b) => b.addEventListener('click', async () => {
@@ -480,14 +507,14 @@ tabBtns.forEach((b) => b.addEventListener('click', async () => {
   const tab = b.dataset.tab;
   if (tab !== state.tab) { setTab(tab); return; }
   if (tab === 'rec') {
-    // 再タップで 今日 → あとで見る → 過去 を循環
-    selectRecView(REC_VIEWS[(REC_VIEWS.indexOf(state.recView) + 1) % REC_VIEWS.length]);
+    // 再タップで縦サブタブ列を表示 / 非表示 (勝手に循環切り替えしない)
+    toggleSubColumn();
   } else if (tab === 'list') {
     // 再タップでプリセット切り替えオーバーレイ
     const idx = await choiceOverlay({
       title: 'プリセットを切り替える',
       items: state.presets.map((p) => ({
-        label: p.name,
+        label: p.name, icon: p.id === state.activeId ? 'check' : 'chest',
         meta: p.id === state.activeId ? '使用中' : `全 ${effectiveMods(p).length} MOD`,
         disabled: p.id === state.activeId,
       })),
@@ -509,15 +536,16 @@ function moveSubPill(idx) {
   els.subPill.style.transform = `translate3d(0, ${idx * SUB_STEP}px, 0)`;
 }
 tabBtns[0].addEventListener('mouseenter', () => {
-  if (!pcQuery.matches) return;
+  if (!isPcLayout() || subHoverSuppressed) return;
   moveSubPill(Math.max(0, REC_VIEWS.indexOf(state.recView)));
-  showSubColumn();
+  if (!subShown()) showSubColumn('hover');
 });
 els.tabNav.addEventListener('mouseleave', () => {
-  if (pcQuery.matches) hideSubColumn(true);
+  subHoverSuppressed = false;
+  if (isPcLayout() && subMode === 'hover') hideSubColumn(true);
 });
 subBtns.forEach((b, i) => b.addEventListener('mouseenter', () => {
-  if (!pcQuery.matches) return;
+  if (!isPcLayout()) return;
   els.subColumn.classList.add('glass');
   moveSubPill(i);
   subBtns.forEach((x) => x.classList.toggle('hot', x === b));
@@ -550,7 +578,7 @@ function renderDrag() {
   // モード遷移 (ヒステリシス付き): おすすめ付近で上へ入るとサブ、下へ戻って横へ抜けるとメイン
   if (drag.mode === 'main' && xFloat < 0.45 && yFloat > 0.45) {
     drag.mode = 'sub';
-    showSubColumn();
+    showSubColumn('drag');
   } else if (drag.mode === 'sub' && yFloat < 0.35 && xFloat > 0.45) {
     drag.mode = 'main';
     hideSubColumn(true);
@@ -579,7 +607,7 @@ els.tabNav.addEventListener('pointerdown', (e) => {
   const baseIdx = TABS.indexOf(btn.dataset.tab);
   drag = {
     id: e.pointerId, startX: e.clientX, startY: e.clientY,
-    baseIdx, mode: 'main', active: false, pc: pcQuery.matches,
+    baseIdx, mode: 'main', active: false, pc: isPcLayout(),
     itemW: btn.offsetWidth || 80, // 計測はジェスチャー開始時の1回だけ
     px: baseIdx, py: 0, mainY: baseIdx,
   };
@@ -643,17 +671,17 @@ function statusBadge(slug, eff) {
   const cls = classify(slug, eff);
   if (!r) return '<span class="badge unknown">' + icon('clock') + '未チェック</span>';
   if (r.error) return '<span class="badge unknown">' + icon('warn') + '取得エラー</span>';
-  if (cls === 'supported') return '<span class="badge ok">' + icon('check') + '対応済み</span>';
+  if (cls === 'supported') return '<span class="badge ok">' + icon('shield') + '対応済み</span>';
   if (r.supported && depStatus(slug, eff).blocked.length) return '<span class="badge ng">' + icon('warn') + '前提未対応で使えません</span>';
   return '<span class="badge ng">' + icon('cross') + '未対応</span>';
 }
 function depHtml(slug, eff) {
   const r = resultFor(slug);
   if (!r || !r.deps.length) return '';
-  let h = `<div class="deps">前提: ${r.deps.map((d) => esc(d.name)).join('、')}</div>`;
+  let h = `<div class="deps">${icon('branch')}前提: ${r.deps.map((d) => esc(d.name)).join('、')}</div>`;
   const w = depStatus(slug, eff);
   if (w.missing.length) h += `<div class="warn">${icon('warn')}<span>前提MOD不足: ${w.missing.map((d) => esc(d.name)).join('、')}</span></div>`;
-  if (w.blocked.length) h += `<div class="warn blocked">${icon('warn')}<span>前提MOD（${w.blocked.map((d) => esc(d.name)).join('、')}）が未対応のため、このMODはまだ使えません</span></div>`;
+  if (w.blocked.length) h += `<div class="warn blocked">${icon('redstone')}<span>前提MOD（${w.blocked.map((d) => esc(d.name)).join('、')}）が未対応のため、このMODはまだ使えません</span></div>`;
   return h;
 }
 function modCard(e, eff, idx) {
@@ -671,12 +699,12 @@ function modCard(e, eff, idx) {
       <div><div class="name">${esc(name)}</div><div class="slug">${esc(slug)}</div></div>
       <div class="card-actions">
         ${fresh ? `<button class="btn btn-small" data-install="${esc(slug)}">${icon('check')}導入した</button>` : ''}
-        ${inherited ? '' : `<button class="icon-btn" data-remove="${esc(slug)}" title="削除">${icon('cross')}</button>`}
+        ${inherited ? '' : `<button class="icon-btn" data-remove="${esc(slug)}" title="削除">${icon('trash')}</button>`}
       </div>
     </div>
     ${statusBadge(slug, eff)}
-    ${fresh ? '<span class="badge fresh">未導入</span>' : ''}
-    ${inherited ? `<span class="badge unknown">${esc(e.owner.name)} から継承</span>` : ''}
+    ${fresh ? '<span class="badge fresh">' + icon('tag') + '未導入</span>' : ''}
+    ${inherited ? `<span class="badge unknown">${icon('branch')}${esc(e.owner.name)} から継承</span>` : ''}
     ${detail}${depHtml(slug, eff)}
   </article>`;
 }
@@ -718,7 +746,7 @@ function renderList() {
   // 派生先の構成で未対応がある場合の警告リンク
   const warns = derivWarnings(preset);
   els.derivWarn.innerHTML = warns.map((d) =>
-    `<button class="deriv-warn" data-deriv="${esc(d.id)}">${icon('warn')}<span>派生先の構成で未対応あり: ${esc(d.name)}</span></button>`
+    `<button class="deriv-warn" data-deriv="${esc(d.id)}">${icon('redstone')}<span>派生先の構成で未対応あり: ${esc(d.name)}</span></button>`
   ).join('');
   // カード
   const shown = eff.filter((e) => {
@@ -727,9 +755,9 @@ function renderList() {
   });
   els.grid.innerHTML = shown.map((e, i) => modCard(e, eff, i)).join('');
   els.listEmpty.hidden = shown.length > 0;
-  els.listEmpty.textContent = total === 0
+  els.listEmpty.innerHTML = icon('compass','ic ic-sm') + (total === 0
     ? 'このプリセットにはMODがありません。設定タブから追加してください。'
-    : (state.segment === 'supported' ? '対応済みのMODはありません。' : '未対応のMODはありません。');
+    : (state.segment === 'supported' ? '対応済みのMODはありません。' : '未対応のMODはありません。'));
   els.bundleNote.textContent = '';
 }
 document.querySelectorAll('.seg-btn').forEach((b) => b.addEventListener('click', () => {
@@ -859,7 +887,7 @@ function recBadge(data) {
   if (!data || data.loading) return '<span class="badge unknown">' + icon('clock') + '確認中</span>';
   if (!data.result) return '<span class="badge unknown">' + icon('warn') + '確認できませんでした</span>';
   return data.result.supported
-    ? '<span class="badge ok">' + icon('check') + `${esc(state.version)} / ${esc(state.loader)} 対応済み</span>`
+    ? '<span class="badge ok">' + icon('shield') + `${esc(state.version)} / ${esc(state.loader)} 対応済み</span>`
     : '<span class="badge ng">' + icon('cross') + `${esc(state.version)} / ${esc(state.loader)} 未対応</span>`;
 }
 function recCard(cand, data, idx) {
@@ -875,8 +903,8 @@ function recCard(cand, data, idx) {
     <p class="desc">${esc(cand.desc)}<br>${esc(cand.merit)}</p>
     <div class="card-btns">
       <a class="btn btn-small" href="https://modrinth.com/mod/${esc(cand.slug)}" target="_blank" rel="noopener">${icon('link')}Modrinth</a>
-      <button class="btn btn-small ${inLater ? 'active-toggle' : ''}" data-later="${esc(cand.slug)}">${icon('clock')}${inLater ? 'あとで見る済み' : 'あとで見る'}</button>
-      <button class="btn btn-small" data-addrec="${esc(cand.slug)}">${icon('plus')}プリセットに追加</button>
+      <button class="btn btn-small ${inLater ? 'active-toggle' : ''}" data-later="${esc(cand.slug)}">${icon('eye')}${inLater ? 'あとで見る済み' : 'あとで見る'}</button>
+      <button class="btn btn-small" data-addrec="${esc(cand.slug)}">${icon('chest')}プリセットに追加</button>
     </div>
   </article>`;
 }
@@ -982,8 +1010,8 @@ async function addModToPreset(preset, slug, { fromRec } = {}) {
       title: '前提MODの確認',
       note: `「${slug}」には前提MODが必要です: ${missing.map((d) => d.name).join('、')}`,
       items: [
-        { label: '前提MODも追加する', meta: missing.map((d) => d.slug).join(', ') },
-        { label: 'このMODだけ追加する', meta: '前提不足の警告が表示されます' },
+        { label: '前提MODも追加する', icon: 'branch', meta: missing.map((d) => d.slug).join(', ') },
+        { label: 'このMODだけ追加する', icon: 'plus', meta: '前提不足の警告が表示されます' },
       ],
     });
     if (idx === -1) return 'cancelled';
@@ -1001,7 +1029,7 @@ async function addModToPreset(preset, slug, { fromRec } = {}) {
 async function addToPresetFlow(slug, fromRec) {
   const items = state.presets.map((p) => {
     const exists = effectiveMods(p).some((e) => e.slug === slug);
-    return { label: p.name, meta: exists ? '追加済み' : `全 ${effectiveMods(p).length} MOD`, disabled: exists };
+    return { label: p.name, icon: exists ? 'check' : 'chest', meta: exists ? '追加済み' : `全 ${effectiveMods(p).length} MOD`, disabled: exists };
   });
   if (items.every((i) => i.disabled)) {
     await confirmOverlay({ title: '追加済み', body: 'このMODはすべてのプリセットに追加済みです。', okLabel: '閉じる' });
@@ -1041,7 +1069,7 @@ async function onAdd(e) {
     const data = await api(`/search?query=${encodeURIComponent(q)}&facets=${facets}&limit=8`);
     if (!data.hits.length) { setMessage('検索結果がありませんでした'); return; }
     els.searchResults.innerHTML = data.hits.map((h) =>
-      `<button type="button" class="btn search-hit" data-add="${esc(h.slug)}">${icon('plus')} ${esc(h.title)}（${esc(h.slug)}）</button>`
+      `<button type="button" class="btn search-hit" data-add="${esc(h.slug)}">${icon('search')} ${esc(h.title)}（${esc(h.slug)}）</button>`
     ).join('');
     els.searchResults.querySelectorAll('[data-add]').forEach((b) => {
       b.addEventListener('click', async () => {
@@ -1067,20 +1095,20 @@ function renderSettings() {
     const fresh = !!e.owner.notInstalled[e.slug];
     return `<div class="manage-row">${img}
       <div class="grow"><div class="rname">${esc(name)}</div><div class="rmeta">${esc(e.slug)}</div></div>
-      ${inherited ? `<span class="tag">${esc(e.owner.name)} から継承</span>` : ''}
-      ${fresh ? '<span class="tag fresh">未導入</span>' : ''}
+      ${inherited ? `<span class="tag">${icon('branch','ic ic-sm')}${esc(e.owner.name)} から継承</span>` : ''}
+      ${fresh ? '<span class="tag fresh">' + icon('tag','ic ic-sm') + '未導入</span>' : ''}
       ${fresh ? `<button class="btn btn-small" data-minstall="${esc(e.slug)}">${icon('check')}導入した</button>` : ''}
-      ${inherited ? '' : `<button class="icon-btn" data-mremove="${esc(e.slug)}" title="削除">${icon('cross')}</button>`}
+      ${inherited ? '' : `<button class="icon-btn" data-mremove="${esc(e.slug)}" title="削除">${icon('trash')}</button>`}
     </div>`;
-  }).join('') || '<p class="note">MODがありません。</p>';
+  }).join('') || '<p class="note">' + icon('compass','ic ic-sm') + 'MODがありません。</p>';
 
   els.presetList.innerHTML = state.presets.map((p) => {
     const effP = effectiveMods(p);
     const chain = presetChain(p);
     const meta = chain.length > 1 ? `${chain[1].name} の派生 ・ 全 ${effP.length} MOD` : `全 ${effP.length} MOD`;
     return `<div class="preset-row">
-      <div class="grow"><div class="rname">${esc(p.name)}${p.id === state.activeId ? ' （使用中）' : ''}</div><div class="rmeta">${esc(meta)}</div></div>
-      ${derivWarnings(p).length ? '<span class="tag fresh">派生先で未対応あり</span>' : ''}
+      ${icon(p.parentId ? 'branch' : 'chest', 'ic ic-row')}<div class="grow"><div class="rname">${esc(p.name)}${p.id === state.activeId ? ' （使用中）' : ''}</div><div class="rmeta">${esc(meta)}</div></div>
+      ${derivWarnings(p).length ? '<span class="tag fresh">' + icon('redstone','ic ic-sm') + '派生先で未対応あり</span>' : ''}
       <button class="icon-btn" data-pmenu="${esc(p.id)}" title="メニュー">${icon('dots')}</button>
     </div>`;
   }).join('');
@@ -1113,9 +1141,9 @@ els.manageList.addEventListener('click', async (e) => {
 
 /* ================= プリセット管理 ================= */
 async function pickBasePreset({ title, excludeIds, currentId }) {
-  const items = [{ label: 'なし（通常のプリセット）', meta: '' }];
+  const items = [{ label: 'なし（通常のプリセット）', icon: 'chest', meta: '' }];
   const candidates = state.presets.filter((p) => !excludeIds.includes(p.id));
-  for (const p of candidates) items.push({ label: p.name, meta: `全 ${effectiveMods(p).length} MOD` });
+  for (const p of candidates) items.push({ label: p.name, icon: 'branch', meta: `全 ${effectiveMods(p).length} MOD` });
   const idx = await choiceOverlay({ title, items });
   if (idx === -1) return undefined;
   if (idx === 0) return null;
@@ -1201,13 +1229,13 @@ els.presetList.addEventListener('click', (e) => {
   const p = presetById(btn.dataset.pmenu);
   if (!p) return;
   const items = [
-    { label: '名前を変更', onClick: () => renamePresetFlow(p) },
-    { label: '複製', onClick: () => duplicatePresetFlow(p) },
-    { label: '派生元を変更', onClick: () => changeBaseFlow(p) },
+    { label: '名前を変更', icon: 'edit', onClick: () => renamePresetFlow(p) },
+    { label: '複製', icon: 'copy', onClick: () => duplicatePresetFlow(p) },
+    { label: '派生元を変更', icon: 'branch', onClick: () => changeBaseFlow(p) },
   ];
-  if (p.parentId) items.push({ label: '派生を解除', onClick: () => materializeFlow(p) });
-  items.push({ label: 'このプリセットに切り替え', onClick: () => { state.activeId = p.id; save(); renderList(); renderSettings(); } });
-  items.push({ label: '削除', danger: true, onClick: () => deletePresetFlow(p) });
+  if (p.parentId) items.push({ label: '派生を解除', icon: 'layers', onClick: () => materializeFlow(p) });
+  items.push({ label: 'このプリセットに切り替え', icon: 'refresh', onClick: () => { state.activeId = p.id; save(); renderList(); renderSettings(); } });
+  items.push({ label: '削除', icon: 'trash', danger: true, onClick: () => deletePresetFlow(p) });
   openMenu(btn, items);
 });
 els.presetAddBtn.addEventListener('click', createPresetFlow);
@@ -1261,7 +1289,7 @@ async function handleImportFiles(fileList) {
     return `<div class="import-item"><span class="miss">${esc(file)} → 特定できませんでした</span></div>`;
   });
   els.importReview.innerHTML = rows.join('') + (importFound.length
-    ? `<div class="overlay-btns" style="justify-content:flex-start"><button class="btn btn-green" id="importSave">${icon('plus')}特定できた ${importFound.length} 件をプリセットとして保存</button></div>`
+    ? `<div class="overlay-btns" style="justify-content:flex-start"><button class="btn btn-green" id="importSave">${icon('chest')}特定できた ${importFound.length} 件をプリセットとして保存</button></div>`
     : '');
   const saveBtn = $('importSave');
   if (saveBtn) saveBtn.addEventListener('click', async () => {
@@ -1337,6 +1365,27 @@ els.excelBtn.addEventListener('click', () => {
   const safeName = activePreset().name.replace(/[\\/:*?"<>|]/g, '_');
   downloadBlob(blob, `${safeName}_MOD_list.xlsx`);
 });
+
+/* ================= 表示設定: タブバーの中央移動 =================
+   既定はSpace版と同じ (スマホ:中央移動あり / iPad:左端固定)。
+   設定で切り替えると全デバイスでその設定が優先される。 */
+function tabCenterEffective() {
+  return state.tabCenter === null || state.tabCenter === undefined ? !IS_IPAD : !!state.tabCenter;
+}
+function applyTabCenter() {
+  const on = tabCenterEffective();
+  document.documentElement.classList.toggle('tab-center-on', on);
+  document.documentElement.classList.toggle('tab-center-off', !on);
+  if (els.tabCenterToggle) els.tabCenterToggle.checked = on;
+}
+if (els.tabCenterToggle) {
+  els.tabCenterToggle.addEventListener('change', () => {
+    state.tabCenter = els.tabCenterToggle.checked;
+    save();
+    applyTabCenter();
+  });
+}
+applyTabCenter();
 
 /* ================= 初期化 ================= */
 async function populateVersions() {
