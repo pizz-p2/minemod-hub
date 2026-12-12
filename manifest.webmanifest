@@ -1,1 +1,30 @@
-{"background_color":"#1c1c1c","categories":["utilities"],"description":"Minecraft MODの対応バージョンをModrinthでチェックするツール","display":"standalone","icons":[{"purpose":"any","sizes":"192x192","src":"icons/icon-192.png","type":"image/png"},{"purpose":"any","sizes":"512x512","src":"icons/icon-512.png","type":"image/png"},{"purpose":"maskable","sizes":"512x512","src":"icons/icon-maskable-512.png","type":"image/png"}],"id":".","lang":"ja","name":"CraftMOD HUB","orientation":"any","scope":".","short_name":"CraftMOD HUB","start_url":".","theme_color":"#3f7a1d"}
+{
+  "background_color": "#1c1c1c",
+  "categories": [
+    "utilities"
+  ],
+  "description": "Minecraft MODの対応バージョンをModrinthでチェックするツール",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "any",
+      "src": "icons/icon.svg",
+      "type": "image/svg+xml"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "any",
+      "src": "icons/icon-maskable.svg",
+      "type": "image/svg+xml"
+    }
+  ],
+  "id": ".",
+  "lang": "ja",
+  "name": "CraftMOD HUB",
+  "orientation": "any",
+  "scope": ".",
+  "short_name": "CraftMOD HUB",
+  "start_url": ".",
+  "theme_color": "#3f7a1d"
+}
