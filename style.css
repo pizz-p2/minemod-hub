@@ -110,8 +110,8 @@ h1, h2, h3, .section-title, .summary-count, .cal-title {
 .layout { max-width: 1120px; margin: 0 auto; }
 main { padding: 14px; }
 
-/* スマホ: 下部タブバー (高さ62px固定) + 更新オーブ。
-   MOD一覧では左寄せ+右に更新ボタン、それ以外ではバーごと中央へスライド */
+/* 下部タブバー (高さ62px固定) + 更新オーブ。PCでもウィンドウ幅820px未満ではこの表示になる。
+   中央移動オン時はMOD一覧以外でバーごと中央へスライドし、MOD一覧では左寄せ+右に更新ボタン */
 .tabbar-shell {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
   height: calc(62px + env(safe-area-inset-bottom, 0px));
@@ -243,8 +243,8 @@ main { padding: 14px; }
 }
 
 
-/* ---------- iPad: iPhoneとほぼ同じ下部タブバー仕様、ただし左端固定 ----------
-   (中央揃えスライドはiPhoneのみ。コンテンツの広さはそのまま) */
+/* ---------- iPad: 画面幅によらずiPhoneとほぼ同じ下部タブバー仕様 ----------
+   (中央移動の初期値は画面幅で判定し、700px以上では左端固定。コンテンツの広さはそのまま) */
 html.is-ipad body { padding-bottom: var(--tab-h); }
 html.is-ipad .layout { display: block; }
 html.is-ipad .tabbar-shell {
@@ -257,7 +257,7 @@ html.is-ipad .tabbar-shell[data-tab] .tabs {
   width: 240px; height: 62px; min-height: 0;
   flex-direction: row; gap: 0; padding: 0;
   border: 2px solid var(--border-mid); border-bottom: none;
-  transform: translate3d(8px, 0, 0); /* 常に左端固定、中央へ移動しない */
+  transform: translate3d(8px, 0, 0); /* 既定位置は左端。中央移動オン時は下の設定で上書き */
   transition: none;
   touch-action: none;
 }
@@ -546,11 +546,11 @@ select, input[type="text"] {
 .toggle-input:checked + .toggle-switch .toggle-knob { transform: translate3d(24px, 0, 0); background: var(--green-hi); }
 .toggle-input:focus-visible + .toggle-switch { outline: 2px solid var(--xp); outline-offset: 2px; }
 
-/* 設定オフ: スマホでも左端固定 (iPadは既定で左端固定) */
+/* 中央移動オフ: 下部タブバー表示では左端固定 */
 @media (max-width: 819px) {
   html.tab-center-off .tabbar-shell[data-tab] .tabs { transform: translate3d(8px, 0, 0); }
 }
-/* 設定オン: iPadでも中央へスライド移動 (MOD一覧では左寄せ＋更新ボタン) */
+/* 中央移動オン: iPadでも中央へスライド移動 (MOD一覧では左寄せ＋更新ボタン) */
 html.is-ipad.tab-center-on .tabbar-shell[data-tab] .tabs {
   transform: translate3d(calc(50vw - 120px), 0, 0);
   transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);

@@ -6,7 +6,7 @@
 <title>CraftMOD HUB</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=0.8.4-beta">
+<link rel="stylesheet" href="style.css?v=0.9-beta">
 </head>
 <body>
 <!-- ピクセルアイコン (inline SVG sprite) -->
@@ -424,7 +424,7 @@
           <input type="checkbox" id="tabCenterToggle" class="toggle-input">
           <span class="toggle-switch" aria-hidden="true"><span class="toggle-knob"></span></span>
         </label>
-        <p class="note"><svg class="ic ic-sm"><use href="#i-info"/></svg>オンにすると、MOD一覧以外のページでタブバーが中央へスライド移動します。オフでは常に左端固定です。初期値はスマホでオン、iPadでオフです。</p>
+        <p class="note"><svg class="ic ic-sm"><use href="#i-info"/></svg>オンにすると、MOD一覧以外のページで下部タブバーが中央へスライド移動します。オフでは常に左端固定です。未設定時の初期値は画面幅で決まり、700px未満ではオン、700px以上（タブレットなど）ではオフです。一度切り替えると、その設定が画面幅によらず優先されます。PCでもウィンドウ幅が820px未満になると、タブは左側ではなく下部タブバーに切り替わります。</p>
       </section>
 
       <section class="panel">
@@ -433,13 +433,13 @@
         <button id="presetAddBtn" class="btn"><svg class="ic"><use href="#i-plus"/></svg>プリセットを追加</button>
       </section>
 
-      <footer class="app-footer"><svg class="ic ic-sm"><use href="#i-diamond"/></svg> CraftMOD HUB v0.8.4-beta (GitHub port)</footer>
+      <footer class="app-footer"><svg class="ic ic-sm"><use href="#i-diamond"/></svg> CraftMOD HUB v0.9-beta (GitHub port)</footer>
     </section>
   </main>
 </div>
 
 <div id="overlayRoot"></div>
 <div id="menuRoot"></div>
-<script src="app.js?v=0.8.4-beta"></script>
+<script src="app.js?v=0.9-beta"></script>
 </body>
 </html>

@@ -5,7 +5,7 @@ const API = 'https://api.modrinth.com/v2';
 const LS_KEY = 'minemodhub.v2';
 const OLD_LS_MODS = 'minemodhub.mods';
 const OLD_LS_SET = 'minemodhub.settings';
-const VERSION_LABEL = 'v0.8.4-beta';
+const VERSION_LABEL = 'v0.9-beta';
 
 /* iPad判定 (一括ダウンロード可否判定と同じ方式):
    iPadのSafariは Macintosh と名乗るがタッチポイントが複数ある */
@@ -95,7 +95,7 @@ function defaultState() {
     later: [],
     results: { target: '', checkedAt: null, bySlug: {} }, // 前回チェック結果 (localStorageに保存して次回も表示)
     tab: 'rec', segment: 'unsupported', recView: 'today',
-    tabCenter: null, // null=デバイス既定 (スマホ:中央移動あり / iPad:左端固定)
+    tabCenter: null, // null=未設定 (画面幅で自動判定: 700px未満は中央移動あり / 700px以上は左端固定)
     theme: 'light', // 'light' (既定) | 'dark'
   };
 }
@@ -1545,10 +1545,20 @@ els.importFiles.addEventListener('change', () => { handleImportFiles(els.importF
 els.importFolder.addEventListener('change', () => { handleImportFiles(els.importFolder.files); els.importFolder.value = ''; });
 
 /* ================= 表示設定: タブバーの中央移動 =================
-   既定はSpace版と同じ (スマホ:中央移動あり / iPad:左端固定)。
-   設定で切り替えると全デバイスでその設定が優先される。 */
+   未設定 (tabCenter=null) の間はデバイス種別ではなく画面幅で決める:
+   700px未満 (スマホ幅) は中央移動あり、700px以上 (タブレット幅など) は左端固定。
+   リサイズで境界をまたいだ場合も追従する。一度トグルを切り替えると
+   true / false が保存され、以後は画面幅によらずその設定が優先される。 */
+const tabCenterNarrowQuery = window.matchMedia
+  ? window.matchMedia('(max-width: 699px)')
+  : null;
+function tabCenterDefaultByWidth() {
+  return tabCenterNarrowQuery ? tabCenterNarrowQuery.matches : window.innerWidth < 700;
+}
 function tabCenterEffective() {
-  return state.tabCenter === null || state.tabCenter === undefined ? !IS_IPAD : !!state.tabCenter;
+  return state.tabCenter === null || state.tabCenter === undefined
+    ? tabCenterDefaultByWidth()
+    : !!state.tabCenter;
 }
 function applyTabCenter() {
   const on = tabCenterEffective();
@@ -1563,6 +1573,14 @@ if (els.tabCenterToggle) {
     applyTabCenter();
   });
 }
+if (tabCenterNarrowQuery) {
+  if (tabCenterNarrowQuery.addEventListener) {
+    tabCenterNarrowQuery.addEventListener('change', applyTabCenter);
+  } else if (tabCenterNarrowQuery.addListener) {
+    tabCenterNarrowQuery.addListener(applyTabCenter);
+  }
+}
+window.addEventListener('resize', applyTabCenter);
 applyTabCenter();
 
 /* ================= 表示設定: ライト / ダークモード =================
