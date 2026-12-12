@@ -5,7 +5,7 @@ const API = 'https://api.modrinth.com/v2';
 const LS_KEY = 'minemodhub.v2';
 const OLD_LS_MODS = 'minemodhub.mods';
 const OLD_LS_SET = 'minemodhub.settings';
-const VERSION_LABEL = 'v0.8.1-beta';
+const VERSION_LABEL = 'v0.8.2-beta';
 
 /* iPad判定 (一括ダウンロード可否判定と同じ方式):
    iPadのSafariは Macintosh と名乗るがタッチポイントが複数ある */
@@ -96,7 +96,7 @@ function defaultState() {
     results: { target: '', bySlug: {} },
     tab: 'rec', segment: 'unsupported', recView: 'today',
     tabCenter: null, // null=デバイス既定 (スマホ:中央移動あり / iPad:左端固定)
-    theme: 'dark', // 'dark' (既定) | 'light'
+    theme: 'light', // 'light' (既定) | 'dark'
   };
 }
 function loadState() {
