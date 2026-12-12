@@ -1,6 +1,6 @@
 # CraftMOD HUB (GitHub port)
 
-**v0.8.2-beta** — Muse Space版「CraftMOD HUB」の機能を、静的ファイル（HTML / CSS / JS のみ・ビルド不要）でできる限り移植した版です。
+**v0.8.3-beta** — Muse Space版「CraftMOD HUB」の機能を、静的ファイル（HTML / CSS / JS のみ・ビルド不要）でできる限り移植した版です。
 
 Minecraft の MOD が、選択した Minecraft バージョン＋ローダーに対応しているかどうかを [Modrinth API](https://api.modrinth.com/v2) でチェックします。スマホ（下部タブ）と PC（左側タブ）の両方のブラウザで使えるレスポンシブ対応です。
 
@@ -50,4 +50,4 @@ Minecraft の MOD が、選択した Minecraft バージョン＋ローダーに
 
 ## 注意
 
-- ベータ版（0.8.2）です。Modrinth API の仕様変更で動かなくなることがあります。
+- ベータ版（0.8.3）です。Modrinth API の仕様変更で動かなくなることがあります。

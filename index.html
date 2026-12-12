@@ -6,7 +6,7 @@
 <title>CraftMOD HUB</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=0.8.3-beta">
 </head>
 <body>
 <!-- ピクセルアイコン (inline SVG sprite) -->
@@ -314,7 +314,7 @@
     <!-- MOD一覧 -->
     <section id="view-list" class="view" hidden>
       <div class="preset-switch" id="presetSwitch">
-        <button id="presetSwitchBtn" class="preset-switch-btn" aria-haspopup="listbox" aria-expanded="false" title="プリセットを切り替える">
+        <button type="button" id="presetSwitchBtn" class="preset-switch-btn" aria-haspopup="listbox" aria-expanded="false" title="プリセットを切り替える">
           <span class="preset-switch-icon" id="presetSwitchIcon"><svg class="ic"><use href="#i-chest"/></svg></span>
           <span class="preset-switch-text">
             <span class="preset-switch-label">プリセット</span>
@@ -433,13 +433,13 @@
         <button id="presetAddBtn" class="btn"><svg class="ic"><use href="#i-plus"/></svg>プリセットを追加</button>
       </section>
 
-      <footer class="app-footer"><svg class="ic ic-sm"><use href="#i-diamond"/></svg> CraftMOD HUB v0.8.2-beta (GitHub port)</footer>
+      <footer class="app-footer"><svg class="ic ic-sm"><use href="#i-diamond"/></svg> CraftMOD HUB v0.8.3-beta (GitHub port)</footer>
     </section>
   </main>
 </div>
 
 <div id="overlayRoot"></div>
 <div id="menuRoot"></div>
-<script src="app.js"></script>
+<script src="app.js?v=0.8.3-beta"></script>
 </body>
 </html>

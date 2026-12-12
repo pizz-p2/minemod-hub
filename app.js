@@ -5,7 +5,7 @@ const API = 'https://api.modrinth.com/v2';
 const LS_KEY = 'minemodhub.v2';
 const OLD_LS_MODS = 'minemodhub.mods';
 const OLD_LS_SET = 'minemodhub.settings';
-const VERSION_LABEL = 'v0.8.2-beta';
+const VERSION_LABEL = 'v0.8.3-beta';
 
 /* iPad判定 (一括ダウンロード可否判定と同じ方式):
    iPadのSafariは Macintosh と名乗るがタッチポイントが複数ある */
@@ -99,10 +99,51 @@ function defaultState() {
     theme: 'light', // 'light' (既定) | 'dark'
   };
 }
+/* 旧バージョンの保存データや欠けたフィールドでも初期化が落ちないよう正規化する */
+function normalizeState(v) {
+  const s = Object.assign(defaultState(), (v && typeof v === 'object') ? v : {});
+  const presets = Array.isArray(s.presets) ? s.presets.filter((p) => p && typeof p === 'object') : [];
+  s.presets = presets.map((p) => ({
+    id: typeof p.id === 'string' && p.id ? p.id : uid(),
+    name: typeof p.name === 'string' && p.name ? p.name : 'プリセット',
+    mods: Array.isArray(p.mods) ? [...new Set(p.mods.filter((m) => typeof m === 'string' && m))] : [],
+    parentId: typeof p.parentId === 'string' ? p.parentId : null,
+    notInstalled: (p.notInstalled && typeof p.notInstalled === 'object' && !Array.isArray(p.notInstalled)) ? p.notInstalled : {},
+  }));
+  if (!s.presets.length) {
+    s.presets = [{ id: uid(), name: 'Legendary', mods: DEFAULT_MODS.slice(), parentId: null, notInstalled: {} }];
+  }
+  const ids = new Set(s.presets.map((p) => p.id));
+  for (const p of s.presets) if (!ids.has(p.parentId) || p.parentId === p.id) p.parentId = null;
+  // Legendary単体でMODが空なら既定構成を復旧する (旧データ破損時の空表示防止)
+  if (s.presets.length === 1 && s.presets[0].name === 'Legendary' && !s.presets[0].mods.length && !s.presets[0].parentId) {
+    s.presets[0].mods = DEFAULT_MODS.slice();
+  }
+  if (!ids.has(s.activeId)) s.activeId = s.presets[0].id;
+  s.version = typeof s.version === 'string' ? s.version : '';
+  if (!['fabric', 'quilt', 'neoforge', 'forge'].includes(s.loader)) s.loader = 'fabric';
+  s.later = Array.isArray(s.later) ? s.later.filter((x) => typeof x === 'string') : [];
+  const bySlug = (s.results && typeof s.results === 'object' && s.results.bySlug && typeof s.results.bySlug === 'object')
+    ? s.results.bySlug : {};
+  for (const k of Object.keys(bySlug)) {
+    const r = bySlug[k];
+    if (!r || typeof r !== 'object') { delete bySlug[k]; continue; }
+    r.supported = !!r.supported;
+    r.deps = Array.isArray(r.deps) ? r.deps.filter((d) => d && d.id) : [];
+    if (!r.file || typeof r.file !== 'object') r.file = null;
+  }
+  s.results = { target: (s.results && typeof s.results.target === 'string') ? s.results.target : '', bySlug };
+  if (!['rec', 'list', 'settings'].includes(s.tab)) s.tab = 'rec';
+  if (!['supported', 'unsupported'].includes(s.segment)) s.segment = 'unsupported';
+  if (!['today', 'later', 'past'].includes(s.recView)) s.recView = 'today';
+  if (s.tabCenter !== true && s.tabCenter !== false) s.tabCenter = null;
+  if (s.theme !== 'light' && s.theme !== 'dark') s.theme = 'light';
+  return s;
+}
 function loadState() {
   try {
     const v = JSON.parse(localStorage.getItem(LS_KEY));
-    if (v && Array.isArray(v.presets) && v.presets.length) return Object.assign(defaultState(), v);
+    if (v && Array.isArray(v.presets) && v.presets.length) return normalizeState(v);
   } catch { /* fallthrough */ }
   // 旧バージョン (v0.1) からの移行
   const s = defaultState();
@@ -113,11 +154,11 @@ function loadState() {
     if (oldSet) { s.version = oldSet.version || ''; s.loader = oldSet.loader || 'fabric'; }
   } catch { /* ignore */ }
   s.activeId = s.presets[0].id;
-  return s;
+  return normalizeState(s);
 }
 let state = loadState();
 if (!state.presets.some((p) => p.id === state.activeId)) state.activeId = state.presets[0].id;
-function save() { localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+function save() { try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch { /* 保存失敗で画面を落とさない */ } }
 
 function activePreset() { return state.presets.find((p) => p.id === state.activeId) || state.presets[0]; }
 function presetById(id) { return state.presets.find((p) => p.id === id) || null; }
@@ -155,7 +196,12 @@ function descendantsOf(id) {
 
 /* ================= Modrinth API ================= */
 async function api(path, opts) {
-  const res = await fetch(API + path, Object.assign({ headers: { Accept: 'application/json' } }, opts || {}));
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 10000);
+  let res;
+  try {
+    res = await fetch(API + path, Object.assign({ headers: { Accept: 'application/json' }, signal: ctrl.signal }, opts || {}));
+  } finally { clearTimeout(timer); }
   if (!res.ok) throw new Error('Modrinth API ' + res.status + ': ' + path);
   return res.json();
 }
@@ -223,7 +269,7 @@ async function checkOne(slug) {
 /* 前提の状態: missing (リストに無い) / blocked (リスト内だが未対応) */
 function depStatus(slug, eff) {
   const r = resultFor(slug);
-  if (!r || !r.deps.length) return { missing: [], blocked: [] };
+  if (!r || !Array.isArray(r.deps) || !r.deps.length) return { missing: [], blocked: [] };
   const ids = new Set();
   for (const e of eff) { const p = projects[e.slug]; if (p) ids.add(p.id); }
   const missing = [], blocked = [];
@@ -505,9 +551,10 @@ function toggleSubColumn() {
 
 /* --- タブのタップ (再タップ動作含む) --- */
 let suppressClickUntil = 0;
-tabBtns.forEach((b) => b.addEventListener('click', async () => {
-  if (Date.now() < suppressClickUntil) return;
-  const tab = b.dataset.tab;
+/* タブのタップ動作。実ブラウザでは pointer capture や preventDefault の
+   影響で click がボタンに届かないことがあるため、pointerup 時点の
+   移動量でタップを判定してここで切り替える (click はキーボード操作用)。 */
+async function handleTabTap(tab) {
   if (tab !== state.tab) { setTab(tab); return; }
   if (tab === 'rec') {
     // 再タップで縦サブタブ列を表示 / 非表示 (勝手に循環切り替えしない)
@@ -527,6 +574,11 @@ tabBtns.forEach((b) => b.addEventListener('click', async () => {
       save(); renderList(); renderSettings();
     }
   }
+}
+tabBtns.forEach((b) => b.addEventListener('click', (e) => {
+  // ポインタ由来の click は pointerup で処理済み。キーボード (detail=0) のみ受ける
+  if (e.detail !== 0 && Date.now() < suppressClickUntil) return;
+  handleTabTap(b.dataset.tab);
 }));
 subBtns.forEach((b) => b.addEventListener('click', () => {
   if (Date.now() < suppressClickUntil) return;
@@ -653,13 +705,18 @@ function endDrag(e, cancelled) {
   els.tabPill.classList.remove('is-dragging');
   subBtns.forEach((b) => b.classList.remove('hot'));
   if (!wasActive) {
-    // 押したタブの外で離した場合は click が来ないので、ピルを現在タブへ戻す
-    const releasedBtn = e.target && e.target.closest ? e.target.closest('.tab-btn') : null;
-    if (releasedBtn !== btn) {
+    if (cancelled) {
       movePill();
       tabBtns.forEach((b) => b.classList.toggle('active', b.dataset.tab === state.tab));
+      return;
     }
-    return; // タップは click ハンドラに任せる (ピルは触れた位置のまま)
+    // タップ確定: click イベントに頼らずここで切り替える。
+    // 後続の click は suppressClickUntil で二重処理を防ぐ。
+    // 離した位置が押したタブと違う場合は、離した側のタブを優先する。
+    const releasedBtn = e.target && e.target.closest ? e.target.closest('.tab-btn') : null;
+    suppressClickUntil = Date.now() + 600;
+    handleTabTap((releasedBtn || btn).dataset.tab);
+    return;
   }
   suppressClickUntil = Date.now() + 400;
   hideSubColumn(true); // 選んだ後のカラム退出アニメーション
@@ -695,7 +752,7 @@ function statusBadge(slug, eff) {
 }
 function depHtml(slug, eff) {
   const r = resultFor(slug);
-  if (!r || !r.deps.length) return '';
+  if (!r || !Array.isArray(r.deps) || !r.deps.length) return '';
   let h = `<div class="deps">${icon('branch')}前提: ${r.deps.map((d) => esc(d.name)).join('、')}</div>`;
   const w = depStatus(slug, eff);
   if (w.missing.length) h += `<div class="warn">${icon('warn')}<span>前提MOD不足: ${w.missing.map((d) => esc(d.name)).join('、')}</span></div>`;
@@ -709,7 +766,7 @@ function modCard(e, eff, idx) {
   const name = p ? p.title : slug;
   const iconUrl = p && p.icon_url ? `<img src="${esc(p.icon_url)}" alt="">` : '<img alt="">';
   const inherited = e.owner.id !== activePreset().id;
-  const fresh = !!e.owner.notInstalled[slug];
+  const fresh = !!(e.owner.notInstalled && e.owner.notInstalled[slug]);
   const detail = r && r.supported
     ? `<div class="detail">最新: ${esc(r.versionNumber)}（${esc(r.versionType)}）</div>` : '';
   return `<article class="card" style="animation-delay:${Math.min(idx * 30, 240)}ms">
@@ -820,7 +877,8 @@ function renderList() {
     `<button class="deriv-warn" data-deriv="${esc(d.id)}">${icon('redstone')}<span>派生先の構成で未対応あり: ${esc(d.name)}</span></button>`
   ).join('');
   // カード
-  const shown = eff.filter((e) => {
+  // 未チェックの間はセグメントに関わらず全MODを表示する (空表示防止)
+  const shown = !checked ? eff : eff.filter((e) => {
     const c = classify(e.slug, eff);
     return state.segment === 'supported' ? c === 'supported' : c !== 'supported';
   });
@@ -866,7 +924,7 @@ els.grid.addEventListener('click', async (e) => {
     });
     if (ok) {
       preset.mods = preset.mods.filter((s) => s !== slug);
-      delete preset.notInstalled[slug];
+      if (preset.notInstalled) delete preset.notInstalled[slug];
       save(); renderList(); renderSettings();
     }
     return;
@@ -876,7 +934,7 @@ els.grid.addEventListener('click', async (e) => {
     const slug = ins.dataset.install;
     const eff = effectiveMods(activePreset());
     const entry = eff.find((x) => x.slug === slug);
-    if (entry) { delete entry.owner.notInstalled[slug]; save(); renderList(); renderSettings(); }
+    if (entry) { if (entry.owner.notInstalled) delete entry.owner.notInstalled[slug]; save(); renderList(); renderSettings(); }
   }
 });
 els.check.addEventListener('click', checkAll);
@@ -1088,7 +1146,7 @@ async function addModToPreset(preset, slug, { fromRec } = {}) {
     }
   }
   preset.mods.push(slug);
-  if (fromRec) preset.notInstalled[slug] = true;
+  if (fromRec) { preset.notInstalled = preset.notInstalled || {}; preset.notInstalled[slug] = true; }
   save();
   return 'added';
 }
@@ -1176,7 +1234,7 @@ function renderSettings() {
     const name = p ? p.title : e.slug;
     const img = p && p.icon_url ? `<img src="${esc(p.icon_url)}" alt="">` : '<img alt="">';
     const inherited = e.owner.id !== preset.id;
-    const fresh = !!e.owner.notInstalled[e.slug];
+    const fresh = !!(e.owner.notInstalled && e.owner.notInstalled[e.slug]);
     return `<div class="manage-row">${img}
       <div class="grow"><div class="rname">${esc(name)}</div><div class="rmeta">${esc(e.slug)}</div></div>
       ${inherited ? `<span class="tag">${icon('branch','ic ic-sm')}${esc(e.owner.name)} から継承</span>` : ''}
@@ -1209,7 +1267,7 @@ els.manageList.addEventListener('click', async (e) => {
     });
     if (ok) {
       preset.mods = preset.mods.filter((s) => s !== slug);
-      delete preset.notInstalled[slug];
+      if (preset.notInstalled) delete preset.notInstalled[slug];
       state.results = { target: '', bySlug: {} };
       save(); renderList(); renderSettings();
     }
@@ -1219,7 +1277,7 @@ els.manageList.addEventListener('click', async (e) => {
   if (ins) {
     const slug = ins.dataset.minstall;
     const entry = effectiveMods(activePreset()).find((x) => x.slug === slug);
-    if (entry) { delete entry.owner.notInstalled[slug]; save(); renderList(); renderSettings(); }
+    if (entry) { if (entry.owner.notInstalled) delete entry.owner.notInstalled[slug]; save(); renderList(); renderSettings(); }
   }
 });
 
@@ -1281,7 +1339,7 @@ async function materializeFlow(p) {
   if (!ok) return;
   const eff = effectiveMods(p);
   const merged = {};
-  for (const e of eff) if (e.owner.notInstalled[e.slug]) merged[e.slug] = true;
+  for (const e of eff) if (e.owner.notInstalled && e.owner.notInstalled[e.slug]) merged[e.slug] = true;
   p.mods = eff.map((e) => e.slug);
   p.notInstalled = merged;
   p.parentId = null;
@@ -1437,7 +1495,11 @@ async function populateVersions() {
     state.version = els.version.value;
     save();
   } catch (e) {
-    els.version.innerHTML = '<option value="">取得失敗</option>';
+    // 取得失敗でも保存済みバージョンで表示・チェックできるようにする
+    els.version.innerHTML = state.version
+      ? `<option value="${esc(state.version)}">${esc(state.version)}</option>`
+      : '<option value="">取得失敗</option>';
+    els.version.value = state.version || '';
   }
 }
 async function init() {
@@ -1450,11 +1512,21 @@ async function init() {
     save(); renderList();
   });
   els.version.addEventListener('change', () => { state.version = els.version.value; recCache = {}; save(); renderList(); });
+  // ネットワーク待ちの前にまず現在状態で描画する (空表示・タブ不一致防止)。
+  // どれか1つの描画が失敗しても他は続行する。
+  for (const fn of [() => setTab(state.tab || 'rec'), renderList, renderSettings]) {
+    try { fn(); } catch (err) { console.error(err); }
+  }
   await populateVersions();
   const eff = effectiveMods(activePreset());
   await Promise.all(eff.map(async (e) => { try { await fetchProject(e.slug); } catch { /* ignore */ } }));
-  setTab(state.tab || 'rec');
-  renderList();
-  renderSettings();
+  for (const fn of [renderList, renderSettings]) {
+    try { fn(); } catch (err) { console.error(err); }
+  }
+  if (state.tab === 'rec') { try { await renderRec(); } catch (err) { console.error(err); } }
 }
-init();
+init().catch((err) => {
+  console.error(err);
+  try { setTab(state.tab || 'rec'); } catch { /* ignore */ }
+  try { renderList(); } catch { /* ignore */ }
+});

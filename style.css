@@ -20,6 +20,7 @@
 }
 
 * { box-sizing: border-box; border-radius: 0 !important; }
+[hidden] { display: none !important; }
 
 body {
   margin: 0;
@@ -50,6 +51,7 @@ h1, h2, h3, .section-title, .summary-count, .cal-title {
 /* ---------- プリセット切り替え (MOD一覧上部の大きなカスタムドロップダウン) ---------- */
 .preset-switch { position: relative; margin-bottom: 14px; }
 .preset-switch-btn {
+  appearance: none; -webkit-appearance: none; margin: 0;
   width: 100%; min-height: 66px; display: flex; align-items: center; gap: 12px;
   background: var(--panel-dark); color: var(--text); cursor: pointer; font-family: inherit;
   border: 2px solid; border-color: var(--border-light) var(--border-dark) var(--border-dark) var(--border-light);
@@ -80,6 +82,7 @@ h1, h2, h3, .section-title, .summary-count, .cal-title {
 }
 @keyframes presetMenuIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 .preset-menu-item {
+  appearance: none; -webkit-appearance: none; margin: 0;
   width: 100%; min-height: 54px; display: flex; align-items: center; gap: 12px;
   background: none; border: none; border-left: 4px solid transparent;
   color: var(--text); cursor: pointer; font-family: inherit;
