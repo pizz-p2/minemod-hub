@@ -5,7 +5,7 @@ const API = 'https://api.modrinth.com/v2';
 const LS_KEY = 'minemodhub.v2';
 const OLD_LS_MODS = 'minemodhub.mods';
 const OLD_LS_SET = 'minemodhub.settings';
-const VERSION_LABEL = 'v0.10-beta';
+const VERSION_LABEL = 'v0.11-beta';
 
 /* iPad判定 (一括ダウンロード可否判定と同じ方式):
    iPadのSafariは Macintosh と名乗るがタッチポイントが複数ある */
@@ -68,6 +68,7 @@ const els = {
   laterGrid: $('laterGrid'), laterEmpty: $('laterEmpty'),
   calGrid: $('calGrid'), calTitle: $('calTitle'), calPrev: $('calPrev'), calNext: $('calNext'),
   pastGrid: $('pastGrid'), pastDateTitle: $('pastDateTitle'),
+  homeContent: $('homeContent'),
   overlayRoot: $('overlayRoot'), menuRoot: $('menuRoot'),
 };
 
@@ -95,7 +96,7 @@ function defaultState() {
     version: '', loader: 'fabric',
     later: [],
     results: { target: '', checkedAt: null, bySlug: {} }, // 前回チェック結果 (localStorageに保存して次回も表示)
-    tab: 'rec', segment: 'unsupported', recView: 'today',
+    tab: 'home', segment: 'unsupported', recView: 'today',
     theme: 'light', // 'light' (既定) | 'dark' | 'system' (デバイスに合わせる)
   };
 }
@@ -137,7 +138,7 @@ function normalizeState(v) {
     checkedAt: (s.results && typeof s.results.checkedAt === 'number' && s.results.checkedAt > 0) ? s.results.checkedAt : null,
     bySlug,
   };
-  if (!['rec', 'list', 'settings'].includes(s.tab)) s.tab = 'rec';
+  if (!['home', 'rec', 'list', 'settings'].includes(s.tab)) s.tab = 'home';
   if (!['supported', 'unsupported'].includes(s.segment)) s.segment = 'unsupported';
   if (!['today', 'later', 'past'].includes(s.recView)) s.recView = 'today';
   delete s.tabCenter; // 旧バージョンの不要な設定を掃除
@@ -487,13 +488,15 @@ function openMenu(anchorEl, items) {
    横スライドでおすすめに来たらそのまま上へサブタブへ、逆も可。
    ドラッグ追従は requestAnimationFrame で1フレーム1回だけ更新し、
    移動は transform のみ (120fps / ProMotion 対応)。 */
-const TABS = ['rec', 'list', 'settings'];
+const TABS = ['home', 'rec', 'list', 'settings'];
+const REC_IDX = TABS.indexOf('rec'); // おすすめの位置 (サブタブジェスチャーの基準)
 const REC_VIEWS = ['today', 'later', 'past'];
 const SUB_STEP = 56; // サブタブ1段の高さ (52 + gap 4)
 const pcQuery = window.matchMedia('(min-width: 820px)');
 /* iPadは画面が広くてもPC表示にせず、iPhoneとほぼ同じ下部タブバー仕様にする */
 const isPcLayout = () => !IS_IPAD && pcQuery.matches;
 const tabBtns = [...document.querySelectorAll('.tab-btn')];
+const recTabBtn = tabBtns.find((b) => b.dataset.tab === 'rec');
 const subBtns = [...document.querySelectorAll('.sub-btn')];
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
@@ -508,14 +511,37 @@ function setTab(tab) {
   movePill();
   closePresetMenu();
   if (tab !== 'rec') hideSubColumn(true);
+  if (tab === 'home') renderHome();
   if (tab === 'rec') renderRec();
   if (tab === 'list') renderList();
   if (tab === 'settings') renderSettings();
 }
+/* PC左タブ列での各タブのピルY位置。設定だけ一番下に分離しているため
+   等間隔前提にせず、ボタンの実位置 (offsetTop) から求める */
+function pcPillPositions() {
+  const pos = tabBtns.map((b) => (b.offsetTop || 0) - 10);
+  const ok = pos.every((y, i) => i === 0 || y > pos[i - 1]);
+  return ok ? pos : tabBtns.map((_, i) => i * SUB_STEP);
+}
+function pcPillY(idxFloat) {
+  const pos = pcPillPositions();
+  const f = clamp(idxFloat, 0, pos.length - 1);
+  const lo = Math.floor(f);
+  const hi = Math.min(lo + 1, pos.length - 1);
+  return pos[lo] + (pos[hi] - pos[lo]) * (f - lo);
+}
+function pcIdxFromY(y) {
+  const pos = pcPillPositions();
+  if (y <= pos[0]) return 0;
+  for (let i = 1; i < pos.length; i++) {
+    if (y <= pos[i]) return (i - 1) + (y - pos[i - 1]) / Math.max(1, pos[i] - pos[i - 1]);
+  }
+  return pos.length - 1;
+}
 function movePill() {
   const idx = TABS.indexOf(state.tab);
   if (isPcLayout()) {
-    els.tabPill.style.transform = `translate3d(0, ${idx * SUB_STEP}px, 0)`;
+    els.tabPill.style.transform = `translate3d(0, ${pcPillY(idx)}px, 0)`;
   } else {
     const w = tabBtns[0].offsetWidth || 80;
     els.tabPill.style.transform = `translate3d(${idx * w}px, 0, 0)`;
@@ -533,8 +559,8 @@ const subShown = () => els.subColumn.classList.contains('show')
   && !els.subColumn.classList.contains('leaving');
 function syncSubUi() {
   const open = subShown();
-  tabBtns[0].classList.toggle('sub-open', open);
-  tabBtns[0].setAttribute('aria-expanded', open ? 'true' : 'false');
+  recTabBtn.classList.toggle('sub-open', open);
+  recTabBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
   els.subColumn.setAttribute('aria-hidden', open ? 'false' : 'true');
   subBtns.forEach((b) => { b.tabIndex = open ? 0 : -1; });
 }
@@ -644,8 +670,8 @@ function scheduleSubClose() {
     if (subMode === 'hover') hideSubColumn(true);
   }, 350);
 }
-tabBtns[0].addEventListener('mouseenter', openSubHover);
-tabBtns[0].addEventListener('mouseleave', scheduleSubClose);
+recTabBtn.addEventListener('mouseenter', openSubHover);
+recTabBtn.addEventListener('mouseleave', scheduleSubClose);
 els.subColumn.addEventListener('mouseenter', () => clearTimeout(subCloseTimer));
 els.subColumn.addEventListener('mouseleave', scheduleSubClose);
 els.tabNav.addEventListener('mouseleave', () => {
@@ -659,8 +685,8 @@ subBtns.forEach((b, i) => b.addEventListener('mouseenter', () => {
   subBtns.forEach((x) => x.classList.toggle('hot', x === b));
 }));
 /* キーボード: おすすめにフォーカスで展開、サブタブ内は上下キーで移動、Escで閉じる */
-tabBtns[0].addEventListener('focus', openSubHover);
-tabBtns.slice(1).forEach((b) => b.addEventListener('focus', () => {
+recTabBtn.addEventListener('focus', openSubHover);
+tabBtns.filter((b) => b !== recTabBtn).forEach((b) => b.addEventListener('focus', () => {
   if (isPcLayout() && subMode === 'hover') hideSubColumn(true);
 }));
 els.tabNav.addEventListener('focusout', (e) => {
@@ -680,7 +706,7 @@ subBtns.forEach((b, i) => {
       subBtns[next].focus();
     } else if (e.key === 'Escape') {
       hideSubColumn(true);
-      tabBtns[0].focus();
+      recTabBtn.focus();
     }
   });
 });
@@ -706,34 +732,38 @@ function renderDrag() {
   const { dx, dy } = dragPending;
   dragPending = null;
   if (drag.pc) {
-    // PC: 縦タブ列に沿ってピルが指 (マウス) に追従する
-    const mainY = clamp(drag.baseIdx + dy / SUB_STEP, 0, 2);
+    // PC: 縦タブ列に沿ってピルが指 (マウス) に追従する。
+    // 設定が一番下に分離しているので、位置はボタンの実位置で補間する
+    const pos = pcPillPositions();
+    const y = clamp(pcPillY(drag.baseIdx) + dy, pos[0], pos[pos.length - 1]);
+    const mainY = pcIdxFromY(y);
     drag.mainY = mainY;
-    const key = 'pc,' + mainY.toFixed(3);
+    const key = 'pc,' + y.toFixed(1);
     if (key === lastDragKey) return;
     lastDragKey = key;
-    els.tabPill.style.transform = `translate3d(0, ${mainY * SUB_STEP}px, 0)`;
+    els.tabPill.style.transform = `translate3d(0, ${y}px, 0)`;
     tabBtns.forEach((b, i) => b.classList.toggle('active', i === Math.round(mainY)));
     return;
   }
-  const xFloat = clamp(drag.baseIdx + dx / drag.itemW, 0, 2);
+  const xFloat = clamp(drag.baseIdx + dx / drag.itemW, 0, TABS.length - 1);
   const yFloat = clamp(-dy / SUB_STEP, 0, 3);
   // モード遷移 (ヒステリシス付き): おすすめ付近で上へ入るとサブ、下へ戻って横へ抜けるとメイン
-  if (drag.mode === 'main' && xFloat < 0.45 && yFloat > 0.45) {
+  const nearRec = Math.abs(xFloat - REC_IDX) < 0.45;
+  if (drag.mode === 'main' && nearRec && yFloat > 0.45) {
     drag.mode = 'sub';
     showSubColumn('drag');
-  } else if (drag.mode === 'sub' && yFloat < 0.35 && xFloat > 0.45) {
+  } else if (drag.mode === 'sub' && yFloat < 0.35 && !nearRec) {
     drag.mode = 'main';
     hideSubColumn(true);
   }
-  const px = drag.mode === 'sub' ? 0 : xFloat;
+  const px = drag.mode === 'sub' ? REC_IDX : xFloat;
   const py = drag.mode === 'sub' ? yFloat : 0;
   drag.px = px; drag.py = py;
   const key = px.toFixed(3) + ',' + py.toFixed(3);
   if (key === lastDragKey) return; // 値が変わらないフレームは再描画しない
   lastDragKey = key;
   els.tabPill.style.transform = `translate3d(${px * drag.itemW}px, ${-py * SUB_STEP}px, 0)`;
-  const hotTab = drag.mode === 'sub' ? 0 : Math.round(px);
+  const hotTab = drag.mode === 'sub' ? REC_IDX : Math.round(px);
   tabBtns.forEach((b, i) => b.classList.toggle('active', i === hotTab));
   const hotSub = drag.mode === 'sub' ? clamp(Math.round(py), 1, 3) - 1 : -1;
   subBtns.forEach((b, i) => b.classList.toggle('hot', i === hotSub));
@@ -761,7 +791,7 @@ els.tabNav.addEventListener('pointerdown', (e) => {
      キャプチャはドラッグが確定した時点 (pointermove) で行う。 */
   // 触れたタブへピルを寄せる (スクラブ開始)
   els.tabPill.style.transform = drag.pc
-    ? `translate3d(0, ${baseIdx * SUB_STEP}px, 0)`
+    ? `translate3d(0, ${pcPillY(baseIdx)}px, 0)`
     : `translate3d(${baseIdx * drag.itemW}px, 0, 0)`;
   tabBtns.forEach((b, i) => b.classList.toggle('active', i === baseIdx));
 });
@@ -812,14 +842,14 @@ function endDrag(e, cancelled) {
   hideSubColumn(true); // 選んだ後のカラム退出アニメーション
   if (cancelled) { setTab(state.tab); return; }
   if (pc) {
-    setTab(TABS[clamp(Math.round(mainY), 0, 2)]); // 離した位置のタブへ
+    setTab(TABS[clamp(Math.round(mainY), 0, TABS.length - 1)]); // 離した位置のタブへ
   } else if (mode === 'sub' && py >= 0.5) {
     selectRecView(REC_VIEWS[clamp(Math.round(py), 1, 3) - 1]);
     movePill(); // ピルはメインタブ位置へ戻る
   } else if (mode === 'sub') {
     setTab('rec'); // 下へ戻して離したらおすすめのまま (キャンセル)
   } else {
-    setTab(TABS[clamp(Math.round(px), 0, 2)]);
+    setTab(TABS[clamp(Math.round(px), 0, TABS.length - 1)]);
   }
 }
 els.tabNav.addEventListener('pointerup', (e) => endDrag(e, false));
@@ -827,6 +857,86 @@ els.tabNav.addEventListener('pointercancel', (e) => endDrag(e, true));
 /* キャプチャ前 (タップ判定中) にバーの外で離した場合も後始末する */
 window.addEventListener('pointerup', (e) => endDrag(e, false));
 window.addEventListener('pointercancel', (e) => endDrag(e, true));
+
+/* ================= ホーム =================
+   現在のプリセットと対応状況、今日のおすすめ、各タブへのショートカットをまとめた入口 */
+function renderHome() {
+  if (!els.homeContent) return;
+  const preset = activePreset();
+  const eff = effectiveMods(preset);
+  const chain = presetChain(preset);
+  const total = eff.length;
+  const okCount = eff.filter((e) => classify(e.slug, eff) === 'supported').length;
+  const checked = hasResults() && eff.some((e) => resultFor(e.slug));
+  const stale = checked && resultsStale();
+  const pct = total ? Math.round((okCount / total) * 100) : 0;
+  const note = !checked
+    ? 'まだ一度もチェックしていません。「チェックする」を押すと、各MODの対応状況がここに表示されます。'
+    : stale
+      ? `前回チェック（${checkedAtLabel()}・対象: ${resultsTargetLabel()}）の結果です。現在の対象とは違うので、「チェックする」で最新に更新してください。`
+      : `前回チェック: ${checkedAtLabel()}（対象: ${resultsTargetLabel()}）の結果を表示しています。`;
+  const warns = derivWarnings(preset);
+  const t = jstToday();
+  const recs = recsForDay(dayNumOf(t.y, t.m, t.d));
+  els.homeContent.innerHTML = `
+    <section class="panel home-hero">
+      <div class="home-hero-head">
+        <span class="home-hero-icon">${icon('home')}</span>
+        <div class="home-hero-text">
+          <span class="preset-switch-label">プリセット</span>
+          <span class="home-preset-name">${esc(preset.name)}</span>
+          <span class="home-hero-meta">${chain.length > 1 ? esc(chain[1].name) + ' の派生 ・ ' : ''}全 ${total} MOD ・ 対象: Minecraft ${esc(state.version || '…')} / ${esc(state.loader)}</span>
+        </div>
+      </div>
+      <div class="summary-count">${icon('diamond', 'ic ic-big')}<span>${checked ? `${okCount} / ${total}` : `– / ${total}`}</span></div>
+      <div class="xpbar"><div class="xpbar-fill" style="transform:scaleX(${checked ? pct / 100 : 0})"></div><div class="xpbar-ticks">${Array.from({ length: Math.max(total, 1) }, () => '<i></i>').join('')}</div></div>
+      <div class="summary-pcts"><span>${checked ? `対応済み ${pct}%` : ''}</span><span>${checked ? `未対応 ${total - okCount} 件` : 'まだチェックしていません'}</span></div>
+      <p class="note${stale ? ' check-stale' : ''}">${esc(note)}</p>
+      <div class="home-hero-btns">
+        <button class="btn btn-green" data-home-check="1">${icon('refresh')}チェックする</button>
+        <button class="btn" data-home-go="list">${icon('sword')}MOD一覧を見る</button>
+      </div>
+    </section>
+    ${warns.map((d) => `<button class="deriv-warn" data-home-deriv="${esc(d.id)}">${icon('redstone')}<span>派生先の構成で未対応あり: ${esc(d.name)}</span></button>`).join('')}
+    <section class="panel">
+      <h2 class="section-title">${icon('sparkles', 'ic ic-title')}今日のおすすめ<span class="home-rec-date">${esc(fmtDate(t.y, t.m, t.d))}</span></h2>
+      <div class="home-rec-list">
+        ${recs.map((c) => `<button class="home-rec-item" data-home-rec="1">
+          <span class="home-rec-icon">${icon('star')}</span>
+          <span class="home-rec-text"><span class="home-rec-name">${esc(projects[c.slug] ? projects[c.slug].title : c.slug)}</span><span class="home-rec-desc">${esc(c.desc)}</span></span>
+          <span class="home-rec-arrow" aria-hidden="true">▶</span>
+        </button>`).join('')}
+      </div>
+    </section>
+    <div class="home-shortcuts">
+      <button class="home-shortcut" data-home-go="rec">${icon('sparkles')}<span class="home-shortcut-name">おすすめ</span><span class="home-shortcut-desc">1日3MODの紹介</span></button>
+      <button class="home-shortcut" data-home-go="list">${icon('sword')}<span class="home-shortcut-name">MOD一覧</span><span class="home-shortcut-desc">対応状況の確認</span></button>
+      <button class="home-shortcut" data-home-go="settings">${icon('gear')}<span class="home-shortcut-name">設定</span><span class="home-shortcut-desc">プリセット・表示設定</span></button>
+    </div>`;
+}
+els.homeContent.addEventListener('click', async (e) => {
+  const deriv = e.target.closest('[data-home-deriv]');
+  if (deriv) {
+    const target = presetById(deriv.dataset.homeDeriv);
+    if (!target) return;
+    state.activeId = target.id;
+    state.segment = 'unsupported';
+    save();
+    setTab('list');
+    renderSettings();
+    return;
+  }
+  if (e.target.closest('[data-home-rec]')) { selectRecView('today'); return; }
+  const go = e.target.closest('[data-home-go]');
+  if (go) { setTab(go.dataset.homeGo); return; }
+  const check = e.target.closest('[data-home-check]');
+  if (check && !check.disabled) {
+    check.disabled = true;
+    check.innerHTML = icon('potion') + 'チェック中…';
+    await checkAll();
+    renderHome();
+  }
+});
 
 /* ================= MOD一覧 ================= */
 function setMessage(t) { els.message.textContent = t || ''; }
@@ -1636,24 +1746,24 @@ async function init() {
     state.loader = els.loader.value;
     els.loaderLink.href = LOADER_LINKS[state.loader] || LOADER_LINKS.fabric;
     recCache = {};
-    save(); renderList();
+    save(); renderList(); renderHome();
   });
-  els.version.addEventListener('change', () => { state.version = els.version.value; recCache = {}; save(); renderList(); });
+  els.version.addEventListener('change', () => { state.version = els.version.value; recCache = {}; save(); renderList(); renderHome(); });
   // ネットワーク待ちの前にまず現在状態で描画する (空表示・タブ不一致防止)。
   // どれか1つの描画が失敗しても他は続行する。
-  for (const fn of [() => setTab(state.tab || 'rec'), renderList, renderSettings]) {
+  for (const fn of [() => setTab(state.tab || 'home'), renderList, renderSettings]) {
     try { fn(); } catch (err) { console.error(err); }
   }
   await populateVersions();
   const eff = effectiveMods(activePreset());
   await Promise.all(eff.map(async (e) => { try { await fetchProject(e.slug); } catch { /* ignore */ } }));
-  for (const fn of [renderList, renderSettings]) {
+  for (const fn of [renderHome, renderList, renderSettings]) {
     try { fn(); } catch (err) { console.error(err); }
   }
   if (state.tab === 'rec') { try { await renderRec(); } catch (err) { console.error(err); } }
 }
 init().catch((err) => {
   console.error(err);
-  try { setTab(state.tab || 'rec'); } catch { /* ignore */ }
+  try { setTab(state.tab || 'home'); } catch { /* ignore */ }
   try { renderList(); } catch { /* ignore */ }
 });
