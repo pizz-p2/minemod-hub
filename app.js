@@ -5,7 +5,7 @@ const API = 'https://api.modrinth.com/v2';
 const LS_KEY = 'minemodhub.v2';
 const OLD_LS_MODS = 'minemodhub.mods';
 const OLD_LS_SET = 'minemodhub.settings';
-const VERSION_LABEL = 'v0.9-beta';
+const VERSION_LABEL = 'v0.9.1-beta';
 
 /* iPad判定 (一括ダウンロード可否判定と同じ方式):
    iPadのSafariは Macintosh と名乗るがタッチポイントが複数ある */
@@ -62,7 +62,8 @@ const els = {
   manageList: $('manageList'), manageCollapse: $('manageCollapse'), manageToggle: $('manageToggle'),
   manageCount: $('manageCount'), presetList: $('presetList'), presetAddBtn: $('presetAddBtn'),
   importFiles: $('importFiles'), importFolder: $('importFolder'), importReview: $('importReview'),
-  tabCenterToggle: $('tabCenterToggle'), themeToggle: $('themeToggle'),
+  themeDropdown: $('themeDropdown'), themeBtn: $('themeBtn'), themeBtnText: $('themeBtnText'),
+  themeBtnIcon: $('themeBtnIcon'), themeMenu: $('themeMenu'),
   recGrid: $('recGrid'), recDateTitle: $('recDateTitle'),
   laterGrid: $('laterGrid'), laterEmpty: $('laterEmpty'),
   calGrid: $('calGrid'), calTitle: $('calTitle'), calPrev: $('calPrev'), calNext: $('calNext'),
@@ -95,8 +96,7 @@ function defaultState() {
     later: [],
     results: { target: '', checkedAt: null, bySlug: {} }, // 前回チェック結果 (localStorageに保存して次回も表示)
     tab: 'rec', segment: 'unsupported', recView: 'today',
-    tabCenter: null, // null=未設定 (画面幅で自動判定: 700px未満は中央移動あり / 700px以上は左端固定)
-    theme: 'light', // 'light' (既定) | 'dark'
+    theme: 'light', // 'light' (既定) | 'dark' | 'system' (デバイスに合わせる)
   };
 }
 /* 旧バージョンの保存データや欠けたフィールドでも初期化が落ちないよう正規化する */
@@ -140,8 +140,9 @@ function normalizeState(v) {
   if (!['rec', 'list', 'settings'].includes(s.tab)) s.tab = 'rec';
   if (!['supported', 'unsupported'].includes(s.segment)) s.segment = 'unsupported';
   if (!['today', 'later', 'past'].includes(s.recView)) s.recView = 'today';
-  if (s.tabCenter !== true && s.tabCenter !== false) s.tabCenter = null;
-  if (s.theme !== 'light' && s.theme !== 'dark') s.theme = 'light';
+  delete s.tabCenter; // 旧バージョンの不要な設定を掃除
+  // 旧形式の 'light' / 'dark' はそのまま対応する選択肢へ移行される
+  if (!['light', 'dark', 'system'].includes(s.theme)) s.theme = 'light';
   return s;
 }
 function loadState() {
@@ -1544,58 +1545,70 @@ async function handleImportFiles(fileList) {
 els.importFiles.addEventListener('change', () => { handleImportFiles(els.importFiles.files); els.importFiles.value = ''; });
 els.importFolder.addEventListener('change', () => { handleImportFiles(els.importFolder.files); els.importFolder.value = ''; });
 
-/* ================= 表示設定: タブバーの中央移動 =================
-   未設定 (tabCenter=null) の間はデバイス種別ではなく画面幅で決める:
-   700px未満 (スマホ幅) は中央移動あり、700px以上 (タブレット幅など) は左端固定。
-   リサイズで境界をまたいだ場合も追従する。一度トグルを切り替えると
-   true / false が保存され、以後は画面幅によらずその設定が優先される。 */
-const tabCenterNarrowQuery = window.matchMedia
-  ? window.matchMedia('(max-width: 699px)')
+/* ================= 表示設定: ダークモード =================
+   設定タブのドロップダウンで ライト / ダーク / デバイスに合わせる を選択。
+   既定はライト。選択はlocalStorageに保存され、旧形式の 'light' / 'dark' もそのまま引き継ぐ。
+   「デバイスに合わせる」は prefers-color-scheme に追従し、OS設定の変更にも即時反応する。 */
+const THEME_CHOICES = {
+  light: { label: 'ライト', icon: 'sun' },
+  dark: { label: 'ダーク', icon: 'moon' },
+  system: { label: 'デバイスに合わせる', icon: 'device' },
+};
+const darkSchemeQuery = window.matchMedia
+  ? window.matchMedia('(prefers-color-scheme: dark)')
   : null;
-function tabCenterDefaultByWidth() {
-  return tabCenterNarrowQuery ? tabCenterNarrowQuery.matches : window.innerWidth < 700;
+function themeIsLight() {
+  if (state.theme === 'system') return !(darkSchemeQuery && darkSchemeQuery.matches);
+  return state.theme !== 'dark';
 }
-function tabCenterEffective() {
-  return state.tabCenter === null || state.tabCenter === undefined
-    ? tabCenterDefaultByWidth()
-    : !!state.tabCenter;
-}
-function applyTabCenter() {
-  const on = tabCenterEffective();
-  document.documentElement.classList.toggle('tab-center-on', on);
-  document.documentElement.classList.toggle('tab-center-off', !on);
-  if (els.tabCenterToggle) els.tabCenterToggle.checked = on;
-}
-if (els.tabCenterToggle) {
-  els.tabCenterToggle.addEventListener('change', () => {
-    state.tabCenter = els.tabCenterToggle.checked;
-    save();
-    applyTabCenter();
-  });
-}
-if (tabCenterNarrowQuery) {
-  if (tabCenterNarrowQuery.addEventListener) {
-    tabCenterNarrowQuery.addEventListener('change', applyTabCenter);
-  } else if (tabCenterNarrowQuery.addListener) {
-    tabCenterNarrowQuery.addListener(applyTabCenter);
+function applyTheme() {
+  document.documentElement.classList.toggle('light', themeIsLight());
+  const choice = THEME_CHOICES[state.theme] || THEME_CHOICES.light;
+  if (els.themeBtnText) els.themeBtnText.textContent = choice.label;
+  if (els.themeBtnIcon) els.themeBtnIcon.innerHTML = icon(choice.icon);
+  if (els.themeMenu) {
+    for (const item of els.themeMenu.querySelectorAll('[data-theme-choice]')) {
+      const active = item.dataset.themeChoice === state.theme;
+      item.classList.toggle('active', active);
+      item.setAttribute('aria-selected', String(active));
+    }
   }
 }
-window.addEventListener('resize', applyTabCenter);
-applyTabCenter();
-
-/* ================= 表示設定: ライト / ダークモード =================
-   既定はダーク (Launcher風)。設定タブのトグルで切り替え、localStorageに保存。 */
-function applyTheme() {
-  const light = state.theme === 'light';
-  document.documentElement.classList.toggle('light', light);
-  if (els.themeToggle) els.themeToggle.checked = light;
+function closeThemeMenu() {
+  if (!els.themeMenu) return;
+  els.themeMenu.hidden = true;
+  if (els.themeBtn) els.themeBtn.setAttribute('aria-expanded', 'false');
+  if (els.themeDropdown) els.themeDropdown.classList.remove('open');
 }
-if (els.themeToggle) {
-  els.themeToggle.addEventListener('change', () => {
-    state.theme = els.themeToggle.checked ? 'light' : 'dark';
+if (els.themeBtn && els.themeMenu) {
+  els.themeBtn.addEventListener('click', () => {
+    if (els.themeMenu.hidden) {
+      els.themeMenu.hidden = false;
+      els.themeBtn.setAttribute('aria-expanded', 'true');
+      els.themeDropdown.classList.add('open');
+    } else {
+      closeThemeMenu();
+    }
+  });
+  els.themeMenu.addEventListener('click', (e) => {
+    const item = e.target.closest('[data-theme-choice]');
+    if (!item) return;
+    state.theme = item.dataset.themeChoice;
     save();
     applyTheme();
+    closeThemeMenu();
   });
+  document.addEventListener('click', (e) => {
+    if (!els.themeMenu.hidden && !els.themeDropdown.contains(e.target)) closeThemeMenu();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeThemeMenu();
+  });
+}
+if (darkSchemeQuery) {
+  const onSchemeChange = () => { if (state.theme === 'system') applyTheme(); };
+  if (darkSchemeQuery.addEventListener) darkSchemeQuery.addEventListener('change', onSchemeChange);
+  else if (darkSchemeQuery.addListener) darkSchemeQuery.addListener(onSchemeChange);
 }
 applyTheme();
 

@@ -35,6 +35,14 @@ h1, h2, h3, .section-title, .summary-count, .cal-title {
   letter-spacing: 0.04em;
 }
 
+/* ドット絵アイコン: 濃い輪郭を付けてライト/ダーク両モードで輪郭が埋もれないようにする */
+.ic, .brand-icon {
+  filter:
+    drop-shadow(1px 0 0 rgba(24, 24, 24, 0.75))
+    drop-shadow(-1px 0 0 rgba(24, 24, 24, 0.75))
+    drop-shadow(0 1px 0 rgba(24, 24, 24, 0.75))
+    drop-shadow(0 -1px 0 rgba(24, 24, 24, 0.75));
+}
 .ic { width: 16px; height: 16px; flex: none; vertical-align: -3px; }
 
 /* ---------- ヘッダー ---------- */
@@ -110,8 +118,8 @@ h1, h2, h3, .section-title, .summary-count, .cal-title {
 .layout { max-width: 1120px; margin: 0 auto; }
 main { padding: 14px; }
 
-/* 下部タブバー (高さ62px固定) + 更新オーブ。PCでもウィンドウ幅820px未満ではこの表示になる。
-   中央移動オン時はMOD一覧以外でバーごと中央へスライドし、MOD一覧では左寄せ+右に更新ボタン */
+/* 下部タブバー (高さ62px固定・常に左端固定) + 更新オーブ。
+   PCでもウィンドウ幅820px未満ではこの表示になる */
 .tabbar-shell {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
   height: calc(62px + env(safe-area-inset-bottom, 0px));
@@ -125,10 +133,8 @@ main { padding: 14px; }
   display: flex;
   pointer-events: auto;
   touch-action: none; /* タブバー上のドラッグはスクロールにしない (コンテンツ側は通常スクロール) */
-  transform: translate3d(calc(50vw - 120px), 0, 0);
-  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translate3d(8px, 0, 0);
 }
-.tabbar-shell[data-tab="list"] .tabs { transform: translate3d(8px, 0, 0); }
 .update-orb {
   position: absolute; right: 10px; bottom: calc(5px + env(safe-area-inset-bottom, 0px));
   width: 52px; height: 52px; border-radius: 50% !important;
@@ -244,7 +250,7 @@ main { padding: 14px; }
 
 
 /* ---------- iPad: 画面幅によらずiPhoneとほぼ同じ下部タブバー仕様 ----------
-   (中央移動の初期値は画面幅で判定し、700px以上では左端固定。コンテンツの広さはそのまま) */
+   (タブバーは常に左端固定。コンテンツの広さはそのまま) */
 html.is-ipad body { padding-bottom: var(--tab-h); }
 html.is-ipad .layout { display: block; }
 html.is-ipad .tabbar-shell {
@@ -257,7 +263,7 @@ html.is-ipad .tabbar-shell[data-tab] .tabs {
   width: 240px; height: 62px; min-height: 0;
   flex-direction: row; gap: 0; padding: 0;
   border: 2px solid var(--border-mid); border-bottom: none;
-  transform: translate3d(8px, 0, 0); /* 既定位置は左端。中央移動オン時は下の設定で上書き */
+  transform: translate3d(8px, 0, 0); /* 常に左端固定 */
   transition: none;
   touch-action: none;
 }
@@ -522,7 +528,7 @@ select, input[type="text"] {
 #calPrev, #calNext { padding: 6px 10px; }
 .app-footer .ic { vertical-align: -2px; }
 
-/* ---------- 表示設定トグル / タブバー中央移動の切り替え ---------- */
+/* ---------- 表示設定トグル ---------- */
 .toggle-row {
   display: flex; align-items: center; gap: 10px; cursor: pointer;
   background: var(--panel-dark); border: 2px solid var(--border-mid);
@@ -546,16 +552,52 @@ select, input[type="text"] {
 .toggle-input:checked + .toggle-switch .toggle-knob { transform: translate3d(24px, 0, 0); background: var(--green-hi); }
 .toggle-input:focus-visible + .toggle-switch { outline: 2px solid var(--xp); outline-offset: 2px; }
 
-/* 中央移動オフ: 下部タブバー表示では左端固定 */
-@media (max-width: 819px) {
-  html.tab-center-off .tabbar-shell[data-tab] .tabs { transform: translate3d(8px, 0, 0); }
+/* ダークモード選択 (石ボタン風カスタムドロップダウン) */
+.setting-row {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--panel-dark); border: 2px solid var(--border-mid);
+  padding: 10px 12px; font-size: 14px; margin-bottom: 8px;
 }
-/* 中央移動オン: iPadでも中央へスライド移動 (MOD一覧では左寄せ＋更新ボタン) */
-html.is-ipad.tab-center-on .tabbar-shell[data-tab] .tabs {
-  transform: translate3d(calc(50vw - 120px), 0, 0);
-  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+.setting-label { display: inline-flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.theme-dropdown { position: relative; flex: none; }
+.theme-btn {
+  appearance: none; -webkit-appearance: none; margin: 0;
+  min-width: 196px; min-height: 40px; display: flex; align-items: center; gap: 8px;
+  background: #3d3d3d; color: var(--text); cursor: pointer; font-family: inherit; font-size: 14px;
+  border: 2px solid; border-color: var(--border-light) var(--border-dark) var(--border-dark) var(--border-light);
+  padding: 8px 10px; text-align: left;
+  -webkit-tap-highlight-color: transparent;
 }
-html.is-ipad.tab-center-on .tabbar-shell[data-tab="list"] .tabs { transform: translate3d(8px, 0, 0); }
+.theme-btn:hover { background: #484848; }
+.theme-btn:active, .theme-dropdown.open .theme-btn {
+  border-color: var(--border-dark) var(--border-light) var(--border-light) var(--border-dark);
+}
+.theme-btn:focus-visible { outline: 2px solid var(--xp); outline-offset: 2px; }
+.theme-btn-icon { display: flex; flex: none; }
+.theme-caret { margin-left: auto; flex: none; font-size: 11px; color: var(--muted); transition: transform 0.18s ease; }
+.theme-dropdown.open .theme-caret { transform: rotate(180deg); }
+.theme-menu {
+  position: absolute; top: calc(100% + 4px); right: 0; z-index: 30; min-width: 100%;
+  background: var(--panel); border: 2px solid var(--border-mid);
+  box-shadow: 0 10px 24px rgba(0,0,0,0.5);
+  animation: presetMenuIn 0.16s ease;
+}
+.theme-menu-item {
+  appearance: none; -webkit-appearance: none; margin: 0;
+  width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px;
+  background: none; border: none; border-left: 4px solid transparent;
+  color: var(--text); cursor: pointer; font-family: inherit; font-size: 14px;
+  padding: 8px 10px; text-align: left; white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+.theme-menu-item:hover { background: #2e2e2e; }
+.theme-menu-item.active { background: #26351c; border-left-color: var(--green); }
+.theme-menu-icon { display: flex; flex: none; }
+.theme-menu-check { margin-left: auto; display: flex; flex: none; color: var(--xp); visibility: hidden; }
+.theme-menu-item.active .theme-menu-check { visibility: visible; }
+@media (max-width: 520px) {
+  .theme-btn { min-width: 168px; }
+}
 
 /* ---------- 設定のMOD一覧の折りたたみ ---------- */
 .manage-collapse { margin-top: 12px; }
@@ -578,52 +620,82 @@ html.is-ipad.tab-center-on .tabbar-shell[data-tab="list"] .tabs { transform: tra
 .manage-collapse-inner { overflow: hidden; min-height: 0; }
 .manage-collapse .manage-list { margin-top: 6px; }
 
-/* ---------- ライトモード (Minecraft風の明るい配色: 砂・白樺・石) ---------- */
+/* ---------- ライトモード (Minecraft風: インベントリ灰 #c6c6c6 / 草 / 土 / 石 / オーク / 砂 / 空) ---------- */
 .toggle-row + .toggle-row { margin-top: 8px; }
 html.light {
-  --bg: #cfc3a5;
-  --bg-deep: #bfb294;
-  --panel: #ece2c8;
-  --panel-dark: #e0d3ae;
-  --slot: #f7f0da;
-  --border-light: #fff9e8;
-  --border-mid: #a89a78;
-  --border-dark: #6b5d43;
-  --text: #2b2418;
-  --muted: #5f5540;
-  --green: #4f9428;
-  --green-hi: #7cc24e;
-  --green-dark: #35701a;
-  --red: #b03a2a;
-  --red-hi: #d95f4a;
-  --amber: #8a5f00;
-  --xp: #58b52e;
+  --bg: #8fc7e8;          /* 空色 */
+  --bg-deep: #6fa8cf;
+  --panel: #c6c6c6;       /* インベントリ画面のパネル */
+  --panel-dark: #a8a8a8;  /* 石 */
+  --slot: #8b8b8b;        /* インベントリのスロット */
+  --border-light: #ffffff;
+  --border-mid: #555555;
+  --border-dark: #2b2b2b;
+  --text: #202020;
+  --muted: #3d3d3d;
+  --green: #5d9c34;       /* 草ブロックの緑 */
+  --green-hi: #7cbd4f;
+  --green-dark: #3e6b22;
+  --red: #b02a1e;         /* レッドストーン */
+  --red-hi: #d64533;
+  --amber: #7a5200;       /* 金 (文字用に濃く) */
+  --xp: #4da324;
 }
-html.light .brand h1,
+/* 背景は空→草原のグラデーション (固定) */
+html.light body {
+  background: linear-gradient(180deg, #8fc7e8 0%, #b7ddc8 55%, #8fbf6f 100%) fixed;
+}
+/* ヘッダーは草ブロックの側面 (上が草、下が土) */
+html.light .topbar {
+  background: #7a5230;
+  border-top: 8px solid #5d9c34;
+  border-bottom: 3px solid #54381f;
+}
+html.light .brand h1 { color: #fff; text-shadow: 2px 2px 0 rgba(0,0,0,0.45); }
+html.light .brand-sub { color: #f2e8d5; border-color: #a9742f; background: rgba(0,0,0,0.25); }
 html.light .preset-switch-name,
 html.light .summary-count,
 html.light .tab-btn.active,
 html.light .sub-btn.sel,
 html.light .sub-btn.hot { color: var(--text); }
-html.light .pill-stone { background: #b3a37f; }
+/* タブバーは石、選択ピルは明るい石ボタン */
+html.light .tabs, html.light .sub-panel { background: #9a9a9a; }
+html.light .pill-stone { background: #d8d8d8; }
+html.light .tab-btn, html.light .sub-btn { color: #2f2f2f; }
+/* ボタンはオークの木材 */
 html.light .btn,
 html.light .icon-btn,
-html.light .cal-day { background: #d9cdaa; }
-html.light .btn:hover { background: #e6dbbd; }
+html.light .cal-day,
+html.light .theme-btn { background: #b0894f; color: #2b1d0e; }
+html.light .btn:hover, html.light .theme-btn:hover { background: #c09a5c; }
 html.light .btn-green { background: var(--green); color: #fff; }
-html.light .btn-green:hover { background: #5da633; }
+html.light .btn-green:hover { background: #6cab3d; }
 html.light .btn-danger { background: var(--red); color: #fff; }
-html.light .preset-switch-btn:hover { background: #e6d9b8; }
-html.light .preset-menu-item:hover { background: #e6dbbd; }
-html.light .preset-menu-item.active { background: #d3e4b8; }
-html.light .preset-menu-check { color: var(--green-dark); }
-html.light .pop-menu button:hover { background: #e6dbbd; }
+html.light .btn-danger:hover { background: #c23a2a; }
+/* 入力欄・セレクトはスロット風に凹ませる */
+html.light select, html.light input[type="text"] { background: #d8d8d8; color: var(--text); }
+html.light .preset-switch-btn { background: #b8b8b8; }
+html.light .preset-switch-btn:hover { background: #c6c6c6; }
+html.light .preset-menu, html.light .theme-menu { background: #c6c6c6; }
+html.light .preset-menu-item:hover, html.light .theme-menu-item:hover { background: #dbd3a0; } /* 砂 */
+html.light .preset-menu-item.active, html.light .theme-menu-item.active { background: #a9d18a; } /* 若草 */
+html.light .preset-menu-check, html.light .theme-menu-check { color: var(--green-dark); }
+html.light .theme-caret { color: #4a3418; }
+html.light .pop-menu { background: #c6c6c6; }
+html.light .pop-menu button { color: var(--text); }
+html.light .pop-menu button:hover { background: #dbd3a0; }
 html.light .pop-menu button.danger,
-html.light .card .warn.blocked { color: #b03a22; }
-html.light .loader-link { color: #2f6b12; }
-html.light .tag.fresh { color: #7a5b12; }
-html.light .deriv-warn { background: #f7e3ae; color: #6b4d12; }
-html.light .deriv-warn:hover { background: #f2d68e; }
-html.light .toggle-switch { background: #c9bb96; }
-html.light .overlay { background: rgba(70, 58, 36, 0.5); }
-html.light .seg-btn.sel-unsupported { background: #8a7c5c; color: #fff8e8; }
+html.light .card .warn.blocked { color: #9c2415; }
+html.light .loader-link { color: #1d5f8a; } /* 空色アクセント (文字用に濃く) */
+html.light .tag.fresh { color: #7a5200; border-color: #a9742f; }
+html.light .deriv-warn { background: #e8d28a; color: #54381f; border-color: #fff3c4 #8a6a1f #8a6a1f #fff3c4; }
+html.light .deriv-warn:hover { background: #f0dc9e; }
+html.light .toggle-switch { background: #8b8b8b; }
+html.light .toggle-knob { background: #d8d8d8; }
+html.light .overlay { background: rgba(32, 48, 32, 0.5); }
+html.light .seg-btn { background: #a8a8a8; color: #202020; border-color: #ffffff #555555 #555555 #ffffff; }
+html.light .seg-btn.sel-supported { background: #5d9c34; color: #fff; }
+html.light .seg-btn.sel-unsupported { background: #6e6e6e; color: #fff; }
+html.light .badge.unknown { background: #555555; }
+html.light .manage-toggle { background: #a8a8a8; }
+html.light .setting-row, html.light .toggle-row { background: #b8b8b8; }
