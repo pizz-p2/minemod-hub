@@ -47,9 +47,61 @@ h1, h2, h3, .section-title, .summary-count, .cal-title {
 .brand-icon { width: 30px; height: 30px; image-rendering: pixelated; }
 .brand h1 { margin: 0; font-size: 24px; color: #fff; }
 .brand-sub { color: var(--muted); font-size: 11px; border: 1px solid var(--border-mid); padding: 1px 6px; }
-.preset-bar { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.preset-bar label { font-size: 12px; color: var(--muted); }
-.preset-meta { font-size: 12px; color: var(--muted); }
+/* ---------- プリセット切り替え (MOD一覧上部の大きなカスタムドロップダウン) ---------- */
+.preset-switch { position: relative; margin-bottom: 14px; }
+.preset-switch-btn {
+  width: 100%; min-height: 66px; display: flex; align-items: center; gap: 12px;
+  background: var(--panel-dark); color: var(--text); cursor: pointer; font-family: inherit;
+  border: 2px solid; border-color: var(--border-light) var(--border-dark) var(--border-dark) var(--border-light);
+  padding: 10px 14px; text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+.preset-switch-btn:hover { background: #222; }
+.preset-switch-btn:active, .preset-switch.open .preset-switch-btn {
+  border-color: var(--border-dark) var(--border-light) var(--border-light) var(--border-dark);
+}
+.preset-switch-icon { display: flex; flex: none; }
+.preset-switch-icon .ic { width: 30px; height: 30px; }
+.preset-switch-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.preset-switch-label { font-size: 11px; color: var(--muted); letter-spacing: 0.08em; }
+.preset-switch-name {
+  font-size: 21px; font-weight: bold; color: #fff; line-height: 1.25;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.preset-switch-meta { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.preset-switch-caret { flex: none; font-size: 12px; color: var(--muted); transition: transform 0.18s ease; }
+.preset-switch.open .preset-switch-caret { transform: rotate(180deg); }
+.preset-menu {
+  position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 30;
+  background: var(--panel); border: 2px solid var(--border-mid);
+  box-shadow: 0 10px 24px rgba(0,0,0,0.5);
+  max-height: 62vh; overflow-y: auto;
+  animation: presetMenuIn 0.16s ease;
+}
+@keyframes presetMenuIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.preset-menu-item {
+  width: 100%; min-height: 54px; display: flex; align-items: center; gap: 12px;
+  background: none; border: none; border-left: 4px solid transparent;
+  color: var(--text); cursor: pointer; font-family: inherit;
+  padding: 8px 12px; text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+.preset-menu-item:hover { background: #2e2e2e; }
+.preset-menu-item.active { background: #26351c; border-left-color: var(--green); }
+.preset-menu-icon { display: flex; flex: none; }
+.preset-menu-icon .ic { width: 24px; height: 24px; }
+.preset-menu-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.preset-menu-name { font-size: 16px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.preset-menu-sub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.preset-menu-warn { margin-left: auto; display: flex; flex: none; }
+.preset-menu-check { margin-left: auto; display: flex; flex: none; color: var(--xp); }
+.preset-menu-warn + .preset-menu-check { margin-left: 0; }
+.preset-menu-add { border-top: 2px dashed var(--border-mid); color: var(--muted); }
+.preset-menu-add:hover { color: var(--text); }
+@media (max-width: 520px) {
+  .preset-switch-name { font-size: 18px; }
+  .preset-switch-meta { display: none; }
+}
 
 /* ---------- レイアウト / タブ ---------- */
 .layout { max-width: 1120px; margin: 0 auto; }
@@ -89,7 +141,7 @@ main { padding: 14px; }
 .update-orb.checking .ic { animation: orbSpin 0.9s steps(8) infinite; }
 @keyframes orbSpin { to { transform: rotate(360deg); } }
 
-/* スライドする石ピル。拡大は内側の石だけに掛け、移動量と分離して端からはみ出さない */
+/* スライドする石ピル */
 .tab-pill {
   position: absolute; left: 5px; top: 8px; width: 70px; height: 46px; z-index: 2;
   pointer-events: none;
@@ -101,23 +153,8 @@ main { padding: 14px; }
   border: 2px solid; border-color: var(--border-dark) var(--border-light) var(--border-light) var(--border-dark);
   transition: transform 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
-/* ドラッグ中だけ Liquid Glass 風: 浮き上がって拡大し、背景が透けて屈折っぽく見える */
-.tab-pill.is-dragging, .sub-column.glass .sub-pill { will-change: transform; }
-.tab-pill.is-dragging { transition: none; }
-.tab-pill.is-dragging .pill-stone,
-.sub-column.glass .sub-pill .pill-stone {
-  transform: scale(1.14);
-  background: rgba(190, 210, 220, 0.18);
-  -webkit-backdrop-filter: blur(6px) saturate(1.7) brightness(1.18);
-  backdrop-filter: blur(6px) saturate(1.7) brightness(1.18);
-  border-color: rgba(255,255,255,0.38);
-  box-shadow:
-    inset 0 1px 0 rgba(255,255,255,0.6),
-    inset 0 -1px 0 rgba(255,255,255,0.28),
-    inset 1px 0 0 rgba(255,255,255,0.4),
-    inset -1px 0 0 rgba(255,255,255,0.22),
-    0 8px 18px rgba(0,0,0,0.4);
-}
+/* ドラッグ中も石ボタンの見た目のまま滑る (追従中は遷移を切って指に付ける) */
+.tab-pill.is-dragging { will-change: transform; transition: none; }
 .tab-btn {
   flex: 1; position: relative; z-index: 3; min-width: 0;
   background: none; border: none; color: var(--muted);
@@ -173,7 +210,6 @@ main { padding: 14px; }
   .tabbar-shell[data-tab="list"] .tabs { transform: none; }
   .update-orb { display: none; }
   .tab-pill { left: 8px; top: 13px; width: calc(100% - 16px); height: 46px; }
-  .tab-pill.is-dragging .pill-stone { transform: scale(1.04, 1.14); }
   .tab-btn { flex: none; height: 52px; flex-direction: row; justify-content: flex-start; gap: 10px; padding: 0 12px; font-size: 14px; }
   .tab-caret { display: block; margin-left: auto; font-size: 10px; color: var(--muted); }
   /* PCサブタブ: メイン項目と同じ幅・高さの列が右に展開、ホバーでピルが滑る */
@@ -216,7 +252,6 @@ html.is-ipad .tabbar-shell[data-tab] .tabs {
 }
 html.is-ipad .update-orb { display: flex; }
 html.is-ipad .tab-pill { left: 5px; top: 8px; width: 70px; height: 46px; }
-html.is-ipad .tab-pill.is-dragging .pill-stone { transform: scale(1.14); }
 html.is-ipad .tab-btn {
   flex: 1; height: auto; flex-direction: column; justify-content: center;
   gap: 2px; padding: 0; font-size: 11px;
@@ -465,7 +500,7 @@ select, input[type="text"] {
 .ic-row { width: 24px; height: 24px; flex: none; }
 .section-title { display: flex; align-items: center; gap: 8px; }
 .brand-sub { display: inline-flex; align-items: center; gap: 5px; }
-.preset-bar label, .control label { display: inline-flex; align-items: center; gap: 5px; }
+.control label { display: inline-flex; align-items: center; gap: 5px; }
 .summary-count { display: flex; align-items: center; gap: 10px; }
 .bundle-row > span { display: inline-flex; align-items: center; gap: 8px; }
 .card .deps { display: flex; align-items: center; gap: 6px; }
@@ -509,3 +544,74 @@ html.is-ipad.tab-center-on .tabbar-shell[data-tab] .tabs {
   transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
 }
 html.is-ipad.tab-center-on .tabbar-shell[data-tab="list"] .tabs { transform: translate3d(8px, 0, 0); }
+
+/* ---------- 設定のMOD一覧の折りたたみ ---------- */
+.manage-collapse { margin-top: 12px; }
+.manage-toggle {
+  width: 100%; display: flex; align-items: center; gap: 8px;
+  background: var(--panel-dark); color: var(--text); cursor: pointer; font-family: inherit;
+  border: 2px solid; border-color: var(--border-light) var(--border-dark) var(--border-dark) var(--border-light);
+  padding: 10px 12px; font-size: 14px; font-weight: bold; text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+.manage-toggle:active { border-color: var(--border-dark) var(--border-light) var(--border-light) var(--border-dark); }
+.manage-count { color: var(--muted); font-size: 12px; font-weight: normal; }
+.manage-caret { margin-left: auto; font-size: 11px; color: var(--muted); transition: transform 0.24s ease; }
+.manage-collapse.open .manage-caret { transform: rotate(180deg); }
+.manage-collapse-body {
+  display: grid; grid-template-rows: 0fr;
+  transition: grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.manage-collapse.open .manage-collapse-body { grid-template-rows: 1fr; }
+.manage-collapse-inner { overflow: hidden; min-height: 0; }
+.manage-collapse .manage-list { margin-top: 6px; }
+
+/* ---------- ライトモード (Minecraft風の明るい配色: 砂・白樺・石) ---------- */
+.toggle-row + .toggle-row { margin-top: 8px; }
+html.light {
+  --bg: #cfc3a5;
+  --bg-deep: #bfb294;
+  --panel: #ece2c8;
+  --panel-dark: #e0d3ae;
+  --slot: #f7f0da;
+  --border-light: #fff9e8;
+  --border-mid: #a89a78;
+  --border-dark: #6b5d43;
+  --text: #2b2418;
+  --muted: #5f5540;
+  --green: #4f9428;
+  --green-hi: #7cc24e;
+  --green-dark: #35701a;
+  --red: #b03a2a;
+  --red-hi: #d95f4a;
+  --amber: #8a5f00;
+  --xp: #58b52e;
+}
+html.light .brand h1,
+html.light .preset-switch-name,
+html.light .summary-count,
+html.light .tab-btn.active,
+html.light .sub-btn.sel,
+html.light .sub-btn.hot { color: var(--text); }
+html.light .pill-stone { background: #b3a37f; }
+html.light .btn,
+html.light .icon-btn,
+html.light .cal-day { background: #d9cdaa; }
+html.light .btn:hover { background: #e6dbbd; }
+html.light .btn-green { background: var(--green); color: #fff; }
+html.light .btn-green:hover { background: #5da633; }
+html.light .btn-danger { background: var(--red); color: #fff; }
+html.light .preset-switch-btn:hover { background: #e6d9b8; }
+html.light .preset-menu-item:hover { background: #e6dbbd; }
+html.light .preset-menu-item.active { background: #d3e4b8; }
+html.light .preset-menu-check { color: var(--green-dark); }
+html.light .pop-menu button:hover { background: #e6dbbd; }
+html.light .pop-menu button.danger,
+html.light .card .warn.blocked { color: #b03a22; }
+html.light .loader-link { color: #2f6b12; }
+html.light .tag.fresh { color: #7a5b12; }
+html.light .deriv-warn { background: #f7e3ae; color: #6b4d12; }
+html.light .deriv-warn:hover { background: #f2d68e; }
+html.light .toggle-switch { background: #c9bb96; }
+html.light .overlay { background: rgba(70, 58, 36, 0.5); }
+html.light .seg-btn.sel-unsupported { background: #8a7c5c; color: #fff8e8; }

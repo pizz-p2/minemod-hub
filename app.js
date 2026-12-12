@@ -5,7 +5,7 @@ const API = 'https://api.modrinth.com/v2';
 const LS_KEY = 'minemodhub.v2';
 const OLD_LS_MODS = 'minemodhub.mods';
 const OLD_LS_SET = 'minemodhub.settings';
-const VERSION_LABEL = 'v0.8-beta';
+const VERSION_LABEL = 'v0.8.1-beta';
 
 /* iPad判定 (一括ダウンロード可否判定と同じ方式):
    iPadのSafariは Macintosh と名乗るがタッチポイントが複数ある */
@@ -46,7 +46,9 @@ const LOADER_LINKS = {
 
 const $ = (id) => document.getElementById(id);
 const els = {
-  presetBar: $('presetBar'), presetSelect: $('presetSelect'), presetMeta: $('presetMeta'),
+  presetSwitch: $('presetSwitch'), presetSwitchBtn: $('presetSwitchBtn'),
+  presetSwitchName: $('presetSwitchName'), presetSwitchIcon: $('presetSwitchIcon'),
+  presetMenu: $('presetMenu'), presetMeta: $('presetMeta'),
   tabNav: $('tabNav'), tabPill: $('tabPill'), tabbarShell: $('tabbarShell'),
   subPanel: $('subPanel'), subColumn: $('subColumn'), subPill: $('subPill'), updateOrb: $('updateOrb'),
   derivWarn: $('derivWarn'),
@@ -57,9 +59,10 @@ const els = {
   segOkCount: $('segOkCount'), segNgCount: $('segNgCount'),
   bundleBtn: $('bundleBtn'), bundleNote: $('bundleNote'),
   addForm: $('addForm'), addInput: $('addInput'), searchResults: $('searchResults'), message: $('message'),
-  manageList: $('manageList'), presetList: $('presetList'), presetAddBtn: $('presetAddBtn'),
+  manageList: $('manageList'), manageCollapse: $('manageCollapse'), manageToggle: $('manageToggle'),
+  manageCount: $('manageCount'), presetList: $('presetList'), presetAddBtn: $('presetAddBtn'),
   importFiles: $('importFiles'), importFolder: $('importFolder'), importReview: $('importReview'),
-  excelBtn: $('excelBtn'), tabCenterToggle: $('tabCenterToggle'),
+  tabCenterToggle: $('tabCenterToggle'), themeToggle: $('themeToggle'),
   recGrid: $('recGrid'), recDateTitle: $('recDateTitle'),
   laterGrid: $('laterGrid'), laterEmpty: $('laterEmpty'),
   calGrid: $('calGrid'), calTitle: $('calTitle'), calPrev: $('calPrev'), calNext: $('calNext'),
@@ -93,6 +96,7 @@ function defaultState() {
     results: { target: '', bySlug: {} },
     tab: 'rec', segment: 'unsupported', recView: 'today',
     tabCenter: null, // null=デバイス既定 (スマホ:中央移動あり / iPad:左端固定)
+    theme: 'dark', // 'dark' (既定) | 'light'
   };
 }
 function loadState() {
@@ -433,7 +437,7 @@ function setTab(tab) {
   const view = $('view-' + tab);
   view.style.animation = 'none'; void view.offsetWidth; view.style.animation = '';
   movePill();
-  els.presetBar.style.display = tab === 'rec' ? 'none' : '';
+  closePresetMenu();
   if (tab !== 'rec') hideSubColumn(true);
   if (tab === 'rec') renderRec();
   if (tab === 'list') renderList();
@@ -468,7 +472,6 @@ function showSubColumn(mode) {
 function hideSubColumn(animate) {
   subMode = null;
   if (!els.subColumn.classList.contains('show')) return;
-  els.subColumn.classList.remove('glass');
   if (!animate) {
     els.subPanel.classList.remove('show', 'leaving');
     els.subColumn.classList.remove('show', 'leaving');
@@ -546,7 +549,6 @@ els.tabNav.addEventListener('mouseleave', () => {
 });
 subBtns.forEach((b, i) => b.addEventListener('mouseenter', () => {
   if (!isPcLayout()) return;
-  els.subColumn.classList.add('glass');
   moveSubPill(i);
   subBtns.forEach((x) => x.classList.toggle('hot', x === b));
 }));
@@ -606,13 +608,16 @@ els.tabNav.addEventListener('pointerdown', (e) => {
   if (!btn) return;
   const baseIdx = TABS.indexOf(btn.dataset.tab);
   drag = {
-    id: e.pointerId, startX: e.clientX, startY: e.clientY,
+    id: e.pointerId, startX: e.clientX, startY: e.clientY, btn,
     baseIdx, mode: 'main', active: false, pc: isPcLayout(),
     itemW: btn.offsetWidth || 80, // 計測はジェスチャー開始時の1回だけ
     px: baseIdx, py: 0, mainY: baseIdx,
   };
   lastDragKey = '';
-  try { els.tabNav.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+  /* ここでは setPointerCapture しない。pointerdown 直後にキャプチャすると
+     ブラウザが後続の click をキャプチャ先 (tabNav) へ付け替えてしまい、
+     タブボタンの click が発火せず PC でタブ切り替えできなくなる。
+     キャプチャはドラッグが確定した時点 (pointermove) で行う。 */
   // 触れたタブへピルを寄せる (スクラブ開始)
   els.tabPill.style.transform = drag.pc
     ? `translate3d(0, ${baseIdx * SUB_STEP}px, 0)`
@@ -626,7 +631,9 @@ els.tabNav.addEventListener('pointermove', (e) => {
   if (!drag.active) {
     if (Math.hypot(dx, dy) < 7) return;
     drag.active = true;
-    els.tabPill.classList.add('is-dragging'); // Liquid Glass 質感へ
+    // ドラッグ確定後にキャプチャして、バーの外へ出ても追従できるようにする
+    try { els.tabNav.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    els.tabPill.classList.add('is-dragging'); // 追従中は遷移を切る
   }
   e.preventDefault();
   scheduleDragRender(dx, dy);
@@ -640,12 +647,20 @@ function endDrag(e, cancelled) {
     if (dragRaf) cancelAnimationFrame(dragRaf);
     renderDrag();
   }
-  const { mode, px, py, pc, mainY } = drag;
+  const { mode, px, py, pc, mainY, btn } = drag;
   drag = null;
   dragPending = null;
   els.tabPill.classList.remove('is-dragging');
   subBtns.forEach((b) => b.classList.remove('hot'));
-  if (!wasActive) return; // タップは click ハンドラに任せる (ピルは触れた位置のまま)
+  if (!wasActive) {
+    // 押したタブの外で離した場合は click が来ないので、ピルを現在タブへ戻す
+    const releasedBtn = e.target && e.target.closest ? e.target.closest('.tab-btn') : null;
+    if (releasedBtn !== btn) {
+      movePill();
+      tabBtns.forEach((b) => b.classList.toggle('active', b.dataset.tab === state.tab));
+    }
+    return; // タップは click ハンドラに任せる (ピルは触れた位置のまま)
+  }
   suppressClickUntil = Date.now() + 400;
   hideSubColumn(true); // 選んだ後のカラム退出アニメーション
   if (cancelled) { setTab(state.tab); return; }
@@ -662,6 +677,9 @@ function endDrag(e, cancelled) {
 }
 els.tabNav.addEventListener('pointerup', (e) => endDrag(e, false));
 els.tabNav.addEventListener('pointercancel', (e) => endDrag(e, true));
+/* キャプチャ前 (タップ判定中) にバーの外で離した場合も後始末する */
+window.addEventListener('pointerup', (e) => endDrag(e, false));
+window.addEventListener('pointercancel', (e) => endDrag(e, true));
 
 /* ================= MOD一覧 ================= */
 function setMessage(t) { els.message.textContent = t || ''; }
@@ -716,16 +734,69 @@ function derivWarnings(preset) {
     return deff.some((e) => classify(e.slug, deff) === 'unsupported');
   });
 }
+/* --- プリセット切り替え (MOD一覧上部の大きなカスタムドロップダウン) --- */
+function closePresetMenu() {
+  if (!els.presetMenu) return;
+  els.presetMenu.hidden = true;
+  els.presetSwitchBtn.setAttribute('aria-expanded', 'false');
+  els.presetSwitch.classList.remove('open');
+}
+function renderPresetMenu() {
+  els.presetMenu.innerHTML = state.presets.map((p) => {
+    const chain = presetChain(p);
+    const isActive = p.id === state.activeId;
+    const sub = (chain.length > 1 ? `${chain[1].name} の派生 ・ ` : '') + `全 ${effectiveMods(p).length} MOD`;
+    const warn = derivWarnings(p).length
+      ? `<span class="preset-menu-warn" title="派生先の構成で未対応あり">${icon('redstone')}</span>` : '';
+    return `<button class="preset-menu-item${isActive ? ' active' : ''}" role="option" aria-selected="${isActive}" data-preset-id="${esc(p.id)}">
+      <span class="preset-menu-icon">${icon(p.parentId ? 'branch' : 'chest')}</span>
+      <span class="preset-menu-text"><span class="preset-menu-name">${esc(p.name)}</span><span class="preset-menu-sub">${esc(sub)}</span></span>
+      ${warn}${isActive ? `<span class="preset-menu-check">${icon('check')}</span>` : ''}
+    </button>`;
+  }).join('') + `<button class="preset-menu-item preset-menu-add" data-add-preset="1">
+      <span class="preset-menu-icon">${icon('plus')}</span>
+      <span class="preset-menu-text"><span class="preset-menu-name">プリセットを追加</span></span>
+    </button>`;
+}
+function togglePresetMenu() {
+  if (els.presetMenu.hidden) {
+    renderPresetMenu();
+    els.presetMenu.hidden = false;
+    els.presetSwitchBtn.setAttribute('aria-expanded', 'true');
+    els.presetSwitch.classList.add('open');
+  } else {
+    closePresetMenu();
+  }
+}
+els.presetSwitchBtn.addEventListener('click', togglePresetMenu);
+els.presetMenu.addEventListener('click', async (e) => {
+  const add = e.target.closest('[data-add-preset]');
+  if (add) { closePresetMenu(); await createPresetFlow(); return; }
+  const item = e.target.closest('[data-preset-id]');
+  if (!item) return;
+  closePresetMenu();
+  if (item.dataset.presetId !== state.activeId) {
+    state.activeId = item.dataset.presetId;
+    save();
+    renderList(); renderSettings();
+  }
+});
+document.addEventListener('click', (e) => {
+  if (!els.presetMenu.hidden && !els.presetSwitch.contains(e.target)) closePresetMenu();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closePresetMenu();
+});
+
 function renderList() {
   const preset = activePreset();
   const eff = effectiveMods(preset);
-  // プリセットセレクタ
-  els.presetSelect.innerHTML = state.presets.map((p) => {
-    const chain = presetChain(p);
-    const label = chain.length > 1 ? `${p.name}（${chain[1].name} の派生）` : p.name;
-    return `<option value="${esc(p.id)}" ${p.id === preset.id ? 'selected' : ''}>${esc(label)}</option>`;
-  }).join('');
-  els.presetMeta.textContent = `全 ${eff.length} MOD`;
+  // プリセット切り替えボタン (現在のプリセット名を大きく表示)
+  els.presetSwitchName.textContent = preset.name;
+  els.presetSwitchIcon.innerHTML = icon(preset.parentId ? 'branch' : 'chest');
+  const chain = presetChain(preset);
+  els.presetMeta.textContent = (chain.length > 1 ? `${chain[1].name} の派生 ・ ` : '') + `全 ${eff.length} MOD`;
+  if (!els.presetMenu.hidden) renderPresetMenu();
   // サマリー
   const total = eff.length;
   const okCount = eff.filter((e) => classify(e.slug, eff) === 'supported').length;
@@ -807,11 +878,6 @@ els.grid.addEventListener('click', async (e) => {
     const entry = eff.find((x) => x.slug === slug);
     if (entry) { delete entry.owner.notInstalled[slug]; save(); renderList(); renderSettings(); }
   }
-});
-els.presetSelect.addEventListener('change', () => {
-  state.activeId = els.presetSelect.value;
-  save();
-  renderList(); renderSettings();
 });
 els.check.addEventListener('click', checkAll);
 els.updateOrb.addEventListener('click', checkAll);
@@ -1084,9 +1150,27 @@ async function onAdd(e) {
 }
 els.addForm.addEventListener('submit', onAdd);
 
+/* 設定のMOD一覧は折りたたみ可能。初期表示は5件以下なら開く、それより多いと閉じる */
+let manageOpen = null;
+let manageOpenFor = null;
+function applyManageCollapse() {
+  els.manageCollapse.classList.toggle('open', !!manageOpen);
+  els.manageToggle.setAttribute('aria-expanded', String(!!manageOpen));
+}
+els.manageToggle.addEventListener('click', () => {
+  manageOpen = !manageOpen;
+  applyManageCollapse();
+});
+
 function renderSettings() {
   const preset = activePreset();
   const eff = effectiveMods(preset);
+  if (manageOpenFor !== preset.id) {
+    manageOpen = eff.length <= 5;
+    manageOpenFor = preset.id;
+  }
+  els.manageCount.textContent = `全 ${eff.length} MOD`;
+  applyManageCollapse();
   els.manageList.innerHTML = eff.map((e) => {
     const p = projects[e.slug];
     const name = p ? p.title : e.slug;
@@ -1306,66 +1390,6 @@ async function handleImportFiles(fileList) {
 els.importFiles.addEventListener('change', () => { handleImportFiles(els.importFiles.files); els.importFiles.value = ''; });
 els.importFolder.addEventListener('change', () => { handleImportFiles(els.importFolder.files); els.importFolder.value = ''; });
 
-/* ================= Excel (xlsx) エクスポート ================= */
-function sheetXml(rows, n) {
-  const last = n + 1;
-  const rowCells = new Map(); // rowNumber -> cells[]
-  const put = (row, cell) => {
-    if (!rowCells.has(row)) rowCells.set(row, []);
-    rowCells.get(row).push(cell);
-  };
-  rows.forEach((r, i) => {
-    const row = i + 2;
-    put(row, `<c r="A${row}" t="inlineStr"><is><t>${esc(r.name)}</t></is></c>`);
-    put(row, `<c r="B${row}"><f>IF(C${row}="","未対応",IF(C${row}=$H$2,"対応済み","未対応"))</f></c>`);
-    put(row, `<c r="C${row}" t="inlineStr"><is><t>${esc(r.gameVersion)}</t></is></c>`);
-    put(row, `<c r="D${row}" t="inlineStr"><is><t>https://modrinth.com/mod/${esc(r.slug)}</t></is></c>`);
-  });
-  put(2, `<c r="G2" s="2" t="inlineStr"><is><t>対象バージョン</t></is></c><c r="H2" t="inlineStr"><is><t>${esc(state.version)}</t></is></c>`);
-  put(3, `<c r="G3" s="2" t="inlineStr"><is><t>ローダー</t></is></c><c r="H3" t="inlineStr"><is><t>${esc(state.loader)}</t></is></c>`);
-  put(5, `<c r="G5" s="2" t="inlineStr"><is><t>全体の対応状況</t></is></c><c r="H5"><f>IF(COUNTIF(B2:B${last},"未対応")&gt;0,"非対応あり","全て対応済み")</f></c>`);
-  put(6, `<c r="G6" s="2" t="inlineStr"><is><t>対応MOD数</t></is></c><c r="H6"><f>COUNTIF(B2:B${last},"対応済み")&amp;"/"&amp;COUNTA(A2:A${last})</f></c>`);
-  const body = [...rowCells.keys()].sort((a, b) => a - b)
-    .map((row) => `<row r="${row}">${rowCells.get(row).join('')}</row>`).join('');
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<cols><col min="1" max="1" width="34"/><col min="2" max="2" width="12"/><col min="3" max="3" width="14"/><col min="4" max="4" width="42"/><col min="7" max="7" width="16"/><col min="8" max="8" width="18"/></cols>
-<sheetData>
-<row r="1"><c r="A1" s="1" t="inlineStr"><is><t>MOD名</t></is></c><c r="B1" s="1" t="inlineStr"><is><t>対応状況</t></is></c><c r="C1" s="1" t="inlineStr"><is><t>対応バージョン</t></is></c><c r="D1" s="1" t="inlineStr"><is><t>Modrinth</t></is></c></row>
-${body}
-</sheetData>
-<conditionalFormatting sqref="C2:C${last}"><cfRule type="cellIs" dxfId="0" priority="1" operator="equal"><formula>$H$2</formula></cfRule><cfRule type="cellIs" dxfId="1" priority="2" operator="notEqual"><formula>$H$2</formula></cfRule></conditionalFormatting>
-<conditionalFormatting sqref="B2:B${last}"><cfRule type="cellIs" dxfId="0" priority="3" operator="equal"><formula>"対応済み"</formula></cfRule><cfRule type="cellIs" dxfId="2" priority="4" operator="equal"><formula>"未対応"</formula></cfRule></conditionalFormatting>
-</worksheet>`;
-}
-function buildXlsxBlob() {
-  const preset = activePreset();
-  const eff = effectiveMods(preset);
-  const rows = eff.map((e) => {
-    const r = resultFor(e.slug);
-    return {
-      name: projects[e.slug] ? projects[e.slug].title : e.slug,
-      slug: e.slug,
-      gameVersion: r && r.supported ? state.version : '',
-    };
-  });
-  const enc = new TextEncoder();
-  const parts = {
-    '[Content_Types].xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
-    '_rels/.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
-    'xl/workbook.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="MODリスト" sheetId="1" r:id="rId1"/></sheets></workbook>`,
-    'xl/_rels/workbook.xml.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
-    'xl/styles.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F4E78"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF2E75B6"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="3" borderId="0" xfId="0"/></cellXfs><dxfs count="3"><dxf><fill><bgColor rgb="FFE2EFDA"/></fill></dxf><dxf><fill><bgColor rgb="FFFFF2CC"/></fill></dxf><dxf><fill><bgColor rgb="FFFCE4E4"/></fill></dxf></dxfs></styleSheet>`,
-    'xl/worksheets/sheet1.xml': sheetXml(rows, rows.length),
-  };
-  return zipStore(Object.entries(parts).map(([name, text]) => ({ name, data: enc.encode(text) })));
-}
-els.excelBtn.addEventListener('click', () => {
-  const blob = buildXlsxBlob();
-  const safeName = activePreset().name.replace(/[\\/:*?"<>|]/g, '_');
-  downloadBlob(blob, `${safeName}_MOD_list.xlsx`);
-});
-
 /* ================= 表示設定: タブバーの中央移動 =================
    既定はSpace版と同じ (スマホ:中央移動あり / iPad:左端固定)。
    設定で切り替えると全デバイスでその設定が優先される。 */
@@ -1386,6 +1410,22 @@ if (els.tabCenterToggle) {
   });
 }
 applyTabCenter();
+
+/* ================= 表示設定: ライト / ダークモード =================
+   既定はダーク (Launcher風)。設定タブのトグルで切り替え、localStorageに保存。 */
+function applyTheme() {
+  const light = state.theme === 'light';
+  document.documentElement.classList.toggle('light', light);
+  if (els.themeToggle) els.themeToggle.checked = light;
+}
+if (els.themeToggle) {
+  els.themeToggle.addEventListener('change', () => {
+    state.theme = els.themeToggle.checked ? 'light' : 'dark';
+    save();
+    applyTheme();
+  });
+}
+applyTheme();
 
 /* ================= 初期化 ================= */
 async function populateVersions() {

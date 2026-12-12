@@ -103,13 +103,6 @@
         <rect x="1" y="6" width="14" height="2" fill="#f5d76a"/>
       </g>
     </symbol>
-    <symbol id="i-sheet" viewBox="0 0 16 16">
-      <g shape-rendering="crispEdges">
-        <rect x="3" y="1" width="10" height="14" fill="#2e9e4f"/>
-        <rect x="5" y="4" width="6" height="1" fill="#fff"/><rect x="5" y="7" width="6" height="1" fill="#fff"/>
-        <rect x="5" y="10" width="6" height="1" fill="#fff"/>
-      </g>
-    </symbol>
     <symbol id="i-link" viewBox="0 0 16 16">
       <g shape-rendering="crispEdges" fill="currentColor">
         <rect x="9" y="2" width="5" height="2"/><rect x="12" y="4" width="2" height="5"/>
@@ -252,6 +245,16 @@
       <rect x="4" y="1" width="9" height="3" fill="#7ee95a"/><rect x="2" y="5" width="9" height="3" fill="#3fd6d0"/>
       <rect x="4" y="9" width="9" height="3" fill="#e8b93a"/><rect x="2" y="13" width="9" height="2" fill="#d86bb0"/>
     </g></symbol>
+    <symbol id="i-sun" viewBox="0 0 16 16">
+      <g shape-rendering="crispEdges">
+        <rect x="7" y="0" width="2" height="3" fill="#e8b93a"/><rect x="7" y="13" width="2" height="3" fill="#e8b93a"/>
+        <rect x="0" y="7" width="3" height="2" fill="#e8b93a"/><rect x="13" y="7" width="3" height="2" fill="#e8b93a"/>
+        <rect x="2" y="2" width="2" height="2" fill="#e8b93a"/><rect x="12" y="2" width="2" height="2" fill="#e8b93a"/>
+        <rect x="2" y="12" width="2" height="2" fill="#e8b93a"/><rect x="12" y="12" width="2" height="2" fill="#e8b93a"/>
+        <rect x="5" y="5" width="6" height="6" fill="#f5d76a"/>
+        <rect x="6" y="6" width="4" height="4" fill="#ffe98a"/>
+      </g>
+    </symbol>
   </defs>
 </svg>
 
@@ -260,11 +263,6 @@
     <svg class="brand-icon"><use href="#i-pickaxe"/></svg>
     <h1>CraftMOD HUB</h1>
     <span class="brand-sub"><svg class="ic ic-sm"><use href="#i-diamond"/></svg>GitHub port</span>
-  </div>
-  <div class="preset-bar" id="presetBar">
-    <label for="presetSelect"><svg class="ic ic-sm"><use href="#i-chest"/></svg>プリセット</label>
-    <select id="presetSelect"></select>
-    <span id="presetMeta" class="preset-meta"></span>
   </div>
 </header>
 
@@ -315,6 +313,19 @@
 
     <!-- MOD一覧 -->
     <section id="view-list" class="view" hidden>
+      <div class="preset-switch" id="presetSwitch">
+        <button id="presetSwitchBtn" class="preset-switch-btn" aria-haspopup="listbox" aria-expanded="false" title="プリセットを切り替える">
+          <span class="preset-switch-icon" id="presetSwitchIcon"><svg class="ic"><use href="#i-chest"/></svg></span>
+          <span class="preset-switch-text">
+            <span class="preset-switch-label">プリセット</span>
+            <span class="preset-switch-name" id="presetSwitchName">Legendary</span>
+          </span>
+          <span class="preset-switch-meta" id="presetMeta"></span>
+          <span class="preset-switch-caret" aria-hidden="true">▼</span>
+        </button>
+        <div class="preset-menu" id="presetMenu" role="listbox" aria-label="プリセット一覧" hidden></div>
+      </div>
+
       <section class="panel summary-panel">
         <div class="summary-top">
           <div>
@@ -378,7 +389,19 @@
         </form>
         <div id="searchResults" class="search-results"></div>
         <p id="message" class="message"></p>
-        <div id="manageList" class="manage-list"></div>
+        <div class="manage-collapse" id="manageCollapse">
+          <button type="button" id="manageToggle" class="manage-toggle" aria-expanded="true">
+            <svg class="ic"><use href="#i-list"/></svg>
+            <span>現在のプリセットのMOD</span>
+            <span class="manage-count" id="manageCount"></span>
+            <span class="manage-caret" aria-hidden="true">▼</span>
+          </button>
+          <div class="manage-collapse-body">
+            <div class="manage-collapse-inner">
+              <div id="manageList" class="manage-list"></div>
+            </div>
+          </div>
+        </div>
 
         <h3 class="section-subtitle"><svg class="ic"><use href="#i-folder"/></svg> modsフォルダから取り込む</h3>
         <p class="note">.jar ファイル（または mods フォルダ）を選ぶと、ハッシュで Modrinth と照合してMODを特定し、新しいプリセットとして保存できます。jar自体は送信されません（ハッシュのみ送信）。</p>
@@ -391,6 +414,11 @@
 
       <section class="panel">
         <h2 class="section-title"><svg class="ic ic-title"><use href="#i-layers"/></svg>表示設定</h2>
+        <label class="toggle-row" for="themeToggle">
+          <span><svg class="ic"><use href="#i-sun"/></svg>ライトモード</span>
+          <input type="checkbox" id="themeToggle" class="toggle-input">
+          <span class="toggle-switch" aria-hidden="true"><span class="toggle-knob"></span></span>
+        </label>
         <label class="toggle-row" for="tabCenterToggle">
           <span><svg class="ic"><use href="#i-arrow-right"/></svg>タブバーの中央移動</span>
           <input type="checkbox" id="tabCenterToggle" class="toggle-input">
@@ -405,13 +433,7 @@
         <button id="presetAddBtn" class="btn"><svg class="ic"><use href="#i-plus"/></svg>プリセットを追加</button>
       </section>
 
-      <section class="panel">
-        <h2 class="section-title"><svg class="ic ic-title"><use href="#i-sheet"/></svg>エクスポート</h2>
-        <button id="excelBtn" class="btn"><svg class="ic"><use href="#i-sheet"/></svg>エクスポート</button>
-        <p class="note"><svg class="ic ic-sm"><use href="#i-list"/></svg>現在のプリセットを .xlsx 形式で書き出します（ファイル名: プリセット名_MOD_list.xlsx）。</p>
-      </section>
-
-      <footer class="app-footer"><svg class="ic ic-sm"><use href="#i-diamond"/></svg> CraftMOD HUB v0.8-beta (GitHub port)</footer>
+      <footer class="app-footer"><svg class="ic ic-sm"><use href="#i-diamond"/></svg> CraftMOD HUB v0.8.1-beta (GitHub port)</footer>
     </section>
   </main>
 </div>
