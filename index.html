@@ -6,7 +6,7 @@
 <title>CraftMOD HUB</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=0.8.3-beta">
+<link rel="stylesheet" href="style.css?v=0.8.4-beta">
 </head>
 <body>
 <!-- ピクセルアイコン (inline SVG sprite) -->
@@ -271,13 +271,13 @@
     <nav class="tabs" id="tabNav" aria-label="タブ">
       <div class="sub-panel" id="subPanel" aria-hidden="true"></div>
       <div class="tab-pill" id="tabPill"><div class="pill-stone"></div></div>
-      <div class="sub-column" id="subColumn" aria-label="おすすめのサブタブ">
+      <div class="sub-column" id="subColumn" role="group" aria-label="おすすめのサブタブ" aria-hidden="true">
         <div class="sub-pill" id="subPill"><div class="pill-stone"></div></div>
         <button class="sub-btn" data-recview="today"><svg class="ic"><use href="#i-star"/></svg><span>今日のおすすめ</span></button>
         <button class="sub-btn" data-recview="later"><svg class="ic"><use href="#i-eye"/></svg><span>あとで見る</span></button>
         <button class="sub-btn" data-recview="past"><svg class="ic"><use href="#i-calendar"/></svg><span>過去のおすすめ</span></button>
       </div>
-      <button class="tab-btn" data-tab="rec"><svg class="ic"><use href="#i-sparkles"/></svg><span>おすすめ</span><span class="tab-caret" aria-hidden="true">▶</span></button>
+      <button class="tab-btn" data-tab="rec" aria-haspopup="true" aria-expanded="false" title="おすすめ（再クリックでサブタブ開閉）"><svg class="ic"><use href="#i-sparkles"/></svg><span>おすすめ</span><span class="tab-caret" aria-hidden="true">▶</span></button>
       <button class="tab-btn" data-tab="list"><svg class="ic"><use href="#i-sword"/></svg><span>MOD一覧</span></button>
       <button class="tab-btn" data-tab="settings"><svg class="ic"><use href="#i-gear"/></svg><span>設定</span></button>
     </nav>
@@ -433,13 +433,13 @@
         <button id="presetAddBtn" class="btn"><svg class="ic"><use href="#i-plus"/></svg>プリセットを追加</button>
       </section>
 
-      <footer class="app-footer"><svg class="ic ic-sm"><use href="#i-diamond"/></svg> CraftMOD HUB v0.8.3-beta (GitHub port)</footer>
+      <footer class="app-footer"><svg class="ic ic-sm"><use href="#i-diamond"/></svg> CraftMOD HUB v0.8.4-beta (GitHub port)</footer>
     </section>
   </main>
 </div>
 
 <div id="overlayRoot"></div>
 <div id="menuRoot"></div>
-<script src="app.js?v=0.8.3-beta"></script>
+<script src="app.js?v=0.8.4-beta"></script>
 </body>
 </html>
